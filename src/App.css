@@ -1,0 +1,478 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: #ffffff;
+  color: #1f2937;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 18px;
+  user-select: none;
+}
+
+/* Main anodized aluminum chassis */
+.app-wrapper {
+  width: 100%;
+  max-width: 940px;
+  background: linear-gradient(180deg, #e4e3de 0%, #d4d3cd 100%);
+  border: 2px solid #9ca3af;
+  border-radius: 16px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+/* Top hardware bar */
+.controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #d1d5db;
+  color: #1f2937;
+  border: 1px solid #9ca3af;
+  border-radius: 10px;
+  padding: 12px 16px;
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.6);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.led-indicator {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: #ff5500;
+  box-shadow: 0 0 10px #ff5500;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+
+.brand-maker {
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.8px;
+  color: #4b5563;
+  text-transform: lowercase;
+}
+
+.brand h1 {
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 1.05rem;
+  letter-spacing: 2px;
+  font-weight: 800;
+  color: #111827;
+}
+
+.controls-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Tactile KO II style buttons */
+.btn {
+  font-family: ui-monospace, 'Consolas', monospace;
+  background: #f3f4f6;
+  color: #1f2937;
+  border: 1px solid #9ca3af;
+  border-bottom-width: 3px;
+  border-radius: 6px;
+  padding: 7px 13px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 0.08s ease, background-color 0.12s ease;
+}
+
+.btn:hover {
+  background: #ffffff;
+}
+
+.btn:active {
+  transform: translateY(1px);
+  border-bottom-width: 2px;
+}
+
+.btn-play {
+  background: #ff5500;
+  border-color: #c2410c;
+  color: #ffffff;
+}
+
+.btn-play:hover {
+  background: #ff6a1a;
+}
+
+.btn-play.playing {
+  background: #dc2626;
+  border-color: #991b1b;
+}
+
+.btn-danger:hover {
+  background: #7f1d1d;
+  border-color: #dc2626;
+}
+
+.control-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.8rem;
+  color: #1f2937;
+  background: #f3f4f6;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid #9ca3af;
+}
+
+.control-item strong {
+  color: #ff5500;
+}
+
+.control-item input[type='range'] {
+  width: 100px;
+  accent-color: #ff5500;
+  cursor: pointer;
+}
+
+.main-workspace {
+  display: grid;
+  grid-template-columns: 235px 1fr;
+  gap: 14px;
+  align-items: stretch;
+}
+
+/* Left tactile control module */
+.side-panel {
+  background: #c8c7c1;
+  border: 1px solid #a1a1aa;
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.panel-section h2 {
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1.4px;
+  color: #3f3f46;
+  margin-bottom: 8px;
+}
+
+.layer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.layer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #e4e3de;
+  border: 1px solid #a1a1aa;
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  padding: 6px 8px;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.layer-row.active {
+  background: #d1d5db;
+  border-color: #ff5500;
+}
+
+.layer-row.active .layer-select-btn {
+  color: #111827;
+}
+
+.layer-select-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  color: #18181b;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex: 1;
+  text-align: left;
+}
+
+.layer-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+.l0 { background: #ffffff; box-shadow: 0 0 6px rgba(255, 255, 255, 0.9); border: 1px solid #71717a; }
+.l1 { background: #38bdf8; box-shadow: 0 0 6px #38bdf8; }
+.l2 { background: #ff5500; box-shadow: 0 0 6px #ff5500; }
+.l3 { background: #f43f5e; box-shadow: 0 0 6px #f43f5e; }
+
+.layer-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.mini-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1px solid #71717a;
+  background: #d4d4d8;
+  color: #18181b;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.68rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mini-btn.muted {
+  background: #dc2626;
+  border-color: #991b1b;
+  color: #ffffff;
+}
+
+.mini-btn.soloed {
+  background: #ff5500;
+  border-color: #c2410c;
+  color: #ffffff;
+}
+
+.json-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.status-msg {
+  margin-top: 8px;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #ff5500;
+  text-align: center;
+}
+
+/* TP-7 style spinning white platter */
+.platter-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.platter-section h2 {
+  align-self: flex-start;
+}
+
+.platter-housing {
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background: #b8b8b2;
+  padding: 5px;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.25),
+    0 1px 0 rgba(255, 255, 255, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.platter-disc {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #f1f5f9 65%, #e2e8f0 100%);
+  border: 1px solid #9ca3af;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform;
+  animation: spinPlatter 2s linear infinite;
+  animation-play-state: paused;
+}
+
+@keyframes spinPlatter {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.platter-line {
+  position: absolute;
+  width: 82%;
+  height: 1px;
+  background: rgba(100, 116, 139, 0.45);
+  transform: rotate(-45deg);
+}
+
+.platter-label {
+  position: absolute;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.55rem;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.5px;
+}
+
+.platter-label.top-left {
+  top: 28%;
+  left: 22%;
+  transform: rotate(-45deg);
+}
+
+.platter-label.bottom-right {
+  bottom: 26%;
+  right: 20%;
+  transform: rotate(-45deg);
+}
+
+.platter-hub {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #d1d5db 0%, #9ca3af 100%);
+  border: 1px solid #6b7280;
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.8),
+    0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.hub-pin {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #4b5563;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6);
+}
+
+.hub-pin.p1 { top: 6px; left: 50%; transform: translateX(-50%); }
+.hub-pin.p2 { bottom: 8px; left: 8px; }
+.hub-pin.p3 { bottom: 8px; right: 8px; }
+
+/* Light gray recessed LED matrix screen */
+.tenori-board {
+  background: #cbd5e1;
+  border: 2px solid #94a3b8;
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.12),
+    0 2px 0 rgba(255, 255, 255, 0.6);
+}
+
+.led-grid {
+  display: grid;
+  grid-template-columns: repeat(16, 1fr);
+  gap: 6px;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+}
+
+.led-cell {
+  background: #94a3b8;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  will-change: transform, opacity;
+  transition: transform 0.08s ease, opacity 0.1s ease, background-color 0.1s ease;
+}
+
+.led-cell:hover {
+  transform: scale(1.08);
+  background: #64748b;
+}
+
+.led-cell.playhead {
+  outline: 1.5px solid rgba(255, 85, 0, 0.45);
+}
+
+.led-cell.active-l0 {
+  background: #ffffff;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.9), 0 0 14px rgba(255, 255, 255, 0.4);
+}
+
+.led-cell.active-l1 {
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.9), 0 0 14px rgba(56, 189, 248, 0.4);
+}
+
+.led-cell.active-l2 {
+  background: #ff5500;
+  box-shadow: 0 0 8px rgba(255, 85, 0, 0.9), 0 0 14px rgba(255, 85, 0, 0.4);
+}
+
+.led-cell.active-l3 {
+  background: #f43f5e;
+  box-shadow: 0 0 8px rgba(244, 63, 94, 0.9), 0 0 14px rgba(244, 63, 94, 0.4);
+}
+
+.led-cell.ghost {
+  opacity: 0.3;
+}
+
+.led-cell.triggered {
+  transform: scale(1.16);
+}
+
+.footer-hint {
+  text-align: center;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.74rem;
+  color: #52525b;
+}
+
+kbd {
+  background: #d1d5db;
+  border: 1px solid #9ca3af;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 0.72rem;
+  color: #1f2937;
+}
+
+@media (max-width: 760px) {
+  .main-workspace {
+    grid-template-columns: 1fr;
+  }
+}
