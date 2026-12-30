@@ -16,10 +16,56 @@ body {
   user-select: none;
 }
 
+/* Free-form draggable desk canvas */
+.desk-canvas {
+  position: relative;
+  width: 100vw;
+  min-height: 100vh;
+  overflow: auto;
+  background: #ffffff;
+}
+
+.draggable-window {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+}
+
+.window-drag-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #d1d5db;
+  color: #374151;
+  border: 1px solid #9ca3af;
+  border-bottom: none;
+  border-radius: 10px 10px 0 0;
+  padding: 5px 12px;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.window-drag-bar:active {
+  cursor: grabbing;
+  background: #cbd5e1;
+}
+
+.window-grip {
+  color: #6b7280;
+  font-size: 0.8rem;
+}
+
 /* Main anodized aluminum chassis */
 .app-wrapper {
-  width: 100%;
-  max-width: 940px;
+  width: 900px;
   background: linear-gradient(180deg, #e4e3de 0%, #d4d3cd 100%);
   border: 2px solid #9ca3af;
   border-radius: 16px;
@@ -273,8 +319,15 @@ body {
 
 .json-actions {
   display: flex;
-  flex-direction: column;
-  gap: 7px;
+  flex-direction: row;
+  gap: 6px;
+}
+
+.json-actions .btn {
+  flex: 1;
+  padding: 5px 6px;
+  font-size: 0.68rem;
+  letter-spacing: 0.2px;
 }
 
 .status-msg {
@@ -298,11 +351,11 @@ body {
 }
 
 .platter-housing {
-  width: 150px;
-  height: 150px;
+  width: 250px;
+  height: 250px;
   border-radius: 50%;
   background: #b8b8b2;
-  padding: 5px;
+  padding: 6px;
   box-shadow:
     inset 0 2px 5px rgba(0, 0, 0, 0.25),
     0 1px 0 rgba(255, 255, 255, 0.7);
@@ -367,8 +420,8 @@ body {
 
 .platter-hub {
   position: relative;
-  width: 38px;
-  height: 38px;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
   background: linear-gradient(135deg, #d1d5db 0%, #9ca3af 100%);
   border: 1px solid #6b7280;
@@ -410,9 +463,10 @@ body {
 }
 
 .led-cell {
+  position: relative;
   background: #94a3b8;
   border: none;
-  border-radius: 4px;
+  border-radius: 50%;
   cursor: pointer;
   will-change: transform, opacity;
   transition: transform 0.08s ease, opacity 0.1s ease, background-color 0.1s ease;
@@ -451,8 +505,41 @@ body {
   opacity: 0.3;
 }
 
+.led-cell.ripple-1 {
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.6);
+  transform: scale(1.06);
+}
+
+.led-cell.ripple-2 {
+  background: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 5px rgba(255, 255, 255, 0.3);
+}
+
 .led-cell.triggered {
-  transform: scale(1.16);
+  transform: scale(1.18);
+}
+
+.led-cell.triggered::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  color: rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+  animation: ledRipple 0.42s ease-out forwards;
+}
+
+@keyframes ledRipple {
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
 }
 
 .footer-hint {
@@ -471,8 +558,828 @@ kbd {
   color: #1f2937;
 }
 
+@media (max-width: 1040px) {
+  .stage-layout {
+    flex-direction: column;
+    align-items: center;
+  }
+  .pedalboard {
+    width: 100%;
+    max-width: 920px;
+    flex-direction: row;
+  }
+  .pedal {
+    flex: 1;
+  }
+}
+
 @media (max-width: 760px) {
   .main-workspace {
     grid-template-columns: 1fr;
   }
+  .pedalboard {
+    flex-direction: column;
+  }
+}
+
+/* Guitar Pedalboard */
+.pedalboard {
+  width: 235px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pedal {
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 2px solid #9ca3af;
+  box-shadow:
+    0 6px 14px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.pedal-dl4 {
+  width: 360px;
+  background: linear-gradient(180deg, #5c9e47 0%, #488236 100%);
+  border: 2px solid #2e5921;
+  border-radius: 14px;
+  color: #f9fafb;
+  padding: 12px 14px;
+}
+
+.pedal-dl4 .pedal-knobs-grid {
+  grid-template-columns: repeat(5, 1fr);
+  background: #1f2937;
+  padding: 10px 8px;
+  border-radius: 6px;
+  border: 1px solid #374151;
+}
+
+.pedal-empress {
+  width: 300px;
+  background:
+    linear-gradient(160deg, transparent 62%, rgba(136, 19, 55, 0.72) 62%, rgba(136, 19, 55, 0.72) 66%, transparent 66%),
+    linear-gradient(164deg, transparent 67%, rgba(15, 118, 110, 0.65) 67%, rgba(15, 118, 110, 0.65) 72%, transparent 72%),
+    linear-gradient(180deg, #e5e7eb 0%, #cbd5e1 100%);
+  border: 2px solid #9ca3af;
+  border-radius: 10px;
+  color: #1f2937;
+}
+
+.pedal-empress .pedal-model {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.15rem;
+  font-style: italic;
+  letter-spacing: 0.5px;
+}
+
+.pedal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: ui-monospace, 'Consolas', monospace;
+}
+
+.pedal-brand {
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 1px;
+  opacity: 0.85;
+}
+
+.pedal-model {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+}
+
+.pedal-led {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #4b5563;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+}
+
+.pedal-led.active-green {
+  background: #4ade80;
+  box-shadow: 0 0 10px #4ade80;
+}
+
+.pedal-led.active-blue {
+  background: #38bdf8;
+  box-shadow: 0 0 10px #38bdf8;
+}
+
+/* Rotary Hardware Knobs */
+.pedal-knobs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px 6px;
+  justify-items: center;
+}
+
+.pedal-knobs-grid.two-col {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.knob-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.knob-dial {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #374151;
+  border: 2px solid #9ca3af;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.knob-cap {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #6b7280 0%, #1f2937 100%);
+  position: relative;
+}
+
+.knob-pointer {
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  width: 2px;
+  height: 9px;
+  background: #ff5500;
+  transform: translateX(-50%);
+  border-radius: 1px;
+}
+
+.knob-dial.silver {
+  background: conic-gradient(from 0deg, #d1d5db, #9ca3af, #e5e7eb, #9ca3af, #d1d5db, #6b7280, #d1d5db);
+  border: 2px solid #f3f4f6;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+.knob-dial.silver .knob-cap {
+  background: radial-gradient(circle at 35% 35%, #f9fafb 0%, #cbd5e1 60%, #94a3b8 100%);
+}
+
+.knob-dial.silver .knob-pointer {
+  background: #18181b;
+}
+
+.knob-label {
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+}
+
+.knob-val {
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.58rem;
+  opacity: 0.85;
+}
+
+.footswitch {
+  margin-top: 4px;
+  align-self: center;
+  width: 78px;
+  height: 30px;
+  border-radius: 15px;
+  border: 2px solid #6b7280;
+  background: linear-gradient(180deg, #e5e7eb 0%, #9ca3af 100%);
+  color: #111827;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.68rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+.footswitch:active {
+  transform: translateY(1px);
+}
+
+/* DL4 MkII Mode Selector & 4 Footswitches */
+.dl4-mode-bar {
+  display: flex;
+}
+
+.dl4-select {
+  width: 100%;
+  background: #3a4f2f;
+  color: #f9fafb;
+  border: 1px solid #84a970;
+  border-radius: 5px;
+  padding: 5px 8px;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dl4-switches {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.dl4-sw {
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid #9ca3af;
+  background: linear-gradient(180deg, #e5e7eb 0%, #9ca3af 100%);
+  color: #111827;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.65rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+}
+
+.dl4-sw.active {
+  border-color: #4ade80;
+  box-shadow: 0 0 8px #4ade80;
+}
+
+.dl4-sw:active {
+  transform: translateY(1px);
+}
+
+.empress-select {
+  width: 100%;
+  background: #e5e7eb;
+  color: #1f2937;
+  border: 1px solid #9ca3af;
+  border-radius: 5px;
+  padding: 5px 8px;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.empress-switches {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.dl4-sw.active-blue-sw {
+  border-color: #38bdf8;
+  box-shadow: 0 0 8px #38bdf8;
+}
+
+.dl4-sw.active-freeze {
+  border-color: #f59e0b;
+  box-shadow: 0 0 8px #f59e0b;
+}
+
+/* =========================================
+   KORG KAOSSILATOR PRO+ (Teenage Engineering Vibe: OP-1 field / TP-7 / OP-J)
+   ========================================= */
+.kp-chassis {
+  position: relative;
+  width: 470px;
+  background: linear-gradient(180deg, #eae9e5 0%, #dcdbd6 60%, #d2d1cc 100%);
+  border: 1.5px solid #b5b4ae;
+  border-radius: 12px;
+  padding: 12px 14px 10px;
+  color: #1f2023;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.kp-jacks {
+  position: absolute;
+  top: -6px;
+  left: 24px;
+  display: flex;
+  gap: 10px;
+}
+
+.kp-jack {
+  width: 14px;
+  height: 6px;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(90deg, #cbd5e1, #f8fafc, #94a3b8);
+  border: 1px solid #94a3b8;
+}
+
+.kp-body {
+  display: grid;
+  grid-template-columns: 76px 1fr 76px;
+  gap: 10px;
+  align-items: start;
+}
+
+.kp-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-top: 10px;
+}
+
+.kp-col .knob-label {
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.5rem;
+  font-weight: 700;
+  text-align: center;
+  color: #52525b;
+  line-height: 1.15;
+  letter-spacing: 0.4px;
+}
+
+/* OP-1 field color-coded encoder caps inside Kaossilator */
+.kp-left .knob-unit:nth-child(1) .knob-dial.silver {
+  background: #f4f3ef;
+  border: 1.5px solid #c5c4be;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12), inset 0 1px 0 #ffffff;
+}
+.kp-left .knob-unit:nth-child(1) .knob-dial.silver .knob-cap {
+  background: radial-gradient(circle at 35% 35%, #334155 0%, #1e293b 100%);
+}
+.kp-left .knob-unit:nth-child(1) .knob-dial.silver .knob-pointer {
+  background: #ffffff;
+}
+
+.kp-left .knob-unit:nth-child(2) .knob-dial.silver {
+  background: #f4f3ef;
+  border: 1.5px solid #c5c4be;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12), inset 0 1px 0 #ffffff;
+}
+.kp-left .knob-unit:nth-child(2) .knob-dial.silver .knob-cap {
+  background: radial-gradient(circle at 35% 35%, #d97706 0%, #92400e 100%);
+}
+.kp-left .knob-unit:nth-child(2) .knob-dial.silver .knob-pointer {
+  background: #ffffff;
+}
+
+.kp-right .knob-unit:nth-child(1) .knob-dial.silver {
+  background: #f4f3ef;
+  border: 1.5px solid #c5c4be;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12), inset 0 1px 0 #ffffff;
+}
+.kp-right .knob-unit:nth-child(1) .knob-dial.silver .knob-cap {
+  background: radial-gradient(circle at 35% 35%, #ff6b2b 0%, #ff4d00 100%);
+}
+.kp-right .knob-unit:nth-child(1) .knob-dial.silver .knob-pointer {
+  background: #ffffff;
+}
+
+.kp-micro-label {
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.46rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #6b7280;
+  text-align: center;
+  line-height: 1.15;
+}
+
+/* Minimalist OP-J style vertical fader */
+.kp-fader-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  background: #dfded9;
+  border: 1px solid #c5c4be;
+  border-radius: 8px;
+  padding: 8px 6px;
+}
+
+.kp-fader {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 18px;
+  height: 108px;
+  accent-color: #ff4d00;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* OP-1 field tactile matte keycaps */
+.kp-btn {
+  width: 100%;
+  padding: 6px 4px;
+  border-radius: 6px;
+  border: 1px solid #b9b8b2;
+  background: linear-gradient(180deg, #f7f6f2 0%, #ecebe6 100%);
+  color: #27272a;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.54rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  line-height: 1.15;
+  box-shadow: 0 1px 0 #ffffff inset, 0 2px 3px rgba(0, 0, 0, 0.08);
+  transition: transform 0.08s ease, background-color 0.1s ease;
+}
+
+.kp-btn:hover {
+  background: #ffffff;
+}
+
+.kp-btn:active {
+  transform: translateY(1px);
+}
+
+.kp-gate {
+  padding: 8px 4px;
+}
+
+.kp-gate.lit-white {
+  background: #18181b;
+  color: #ff5500;
+  border-color: #ff5500;
+  box-shadow: 0 0 8px rgba(255, 85, 0, 0.35);
+}
+
+/* Center Module */
+.kp-center {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #e3e2dd;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid #c3c2bc;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.kp-brand-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid #c9c8c2;
+  padding-bottom: 4px;
+}
+
+.kp-logo-korg {
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  color: #18181b;
+}
+
+.kp-logo-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.1;
+}
+
+.kp-logo-main {
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  color: #3f3f46;
+}
+
+.kp-logo-sub {
+  font-size: 0.42rem;
+  letter-spacing: 0.5px;
+  color: #71717a;
+}
+
+/* Top OLED Display & Controls Strip */
+.kp-top-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.kp-input-switch-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.kp-toggle {
+  width: 34px;
+  height: 14px;
+  border-radius: 7px;
+  background: #c5c4be;
+  border: 1px solid #a1a09a;
+  position: relative;
+  cursor: pointer;
+}
+
+.kp-toggle-lever {
+  position: absolute;
+  top: 2px;
+  width: 12px;
+  height: 8px;
+  border-radius: 4px;
+  background: #18181b;
+  transition: left 0.12s ease;
+}
+
+.kp-toggle.left .kp-toggle-lever { left: 2px; }
+.kp-toggle.right .kp-toggle-lever { left: 18px; }
+
+.kp-peak-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.kp-peak-led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d4d4d8;
+  border: 1px solid #a1a1aa;
+}
+
+.kp-peak-led.on {
+  background: #ff4d00;
+  border-color: #ff4d00;
+  box-shadow: 0 0 8px rgba(255, 77, 0, 0.8);
+}
+
+.kp-lcd {
+  background: #0d0e10;
+  border: 1.5px solid #27272a;
+  border-radius: 4px;
+  padding: 4px 10px;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 2px;
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.3);
+  min-width: 72px;
+  text-align: center;
+}
+
+.kp-display-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.kp-tiny-btn {
+  background: #f4f3ef;
+  color: #3f3f46;
+  border: 1px solid #b9b8b2;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.45rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kp-tiny-btn.active {
+  background: #18181b;
+  color: #ff5500;
+  border-color: #18181b;
+}
+
+/* 8 Program Memory Keys (OP-1 style numbered square caps) */
+.kp-mem-section {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.kp-mem-caption {
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.44rem;
+  letter-spacing: 0.8px;
+  color: #71717a;
+  text-align: center;
+  border-top: 1px solid #c9c8c2;
+  padding-top: 3px;
+}
+
+.kp-mem-row {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+}
+
+.kp-mem-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.kp-mem-sub {
+  font-size: 0.35rem;
+  color: #71717a;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+.kp-mem-btn {
+  width: 100%;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid #b9b8b2;
+  background: linear-gradient(180deg, #faf9f5 0%, #edebe6 100%);
+  color: #27272a;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.6rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 1px 0 #ffffff inset, 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.kp-mem-btn.active-green {
+  background: #ff4d00;
+  color: #ffffff;
+  border-color: #cc3d00;
+  box-shadow: 0 0 8px rgba(255, 77, 0, 0.45);
+}
+
+/* Flush OLED Glass X-Y Touchpad (OP-1 / OP-J vibe) */
+.kp-pad-frame {
+  position: relative;
+  width: 100%;
+  height: 170px;
+  background: #101114;
+  border: 2px solid #b5b4ae;
+  border-radius: 6px;
+  padding: 4px;
+  cursor: crosshair;
+  touch-action: none;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.8);
+  overflow: hidden;
+}
+
+.kp-pad-grid {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  gap: 2px;
+  pointer-events: none;
+}
+
+.kp-pad-cell {
+  background: #1a1c21;
+  border-radius: 2px;
+  transition: background-color 0.08s ease, box-shadow 0.08s ease;
+}
+
+.kp-pad-cell.idle {
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: none;
+}
+
+.kp-pad-cell.bright {
+  background: #ff4d00;
+  box-shadow: 0 0 10px rgba(255, 77, 0, 0.85), inset 0 0 4px #ffb380;
+}
+
+.kp-pad-cursor {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  background: rgba(255, 77, 0, 0.8);
+  box-shadow: 0 0 12px rgba(255, 77, 0, 0.9);
+  transform: translate(-50%, 50%);
+  pointer-events: none;
+}
+
+/* Bottom Loop Recorder Banks A B C D (OP-1 tactile row) */
+.kp-bank-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.kp-bank-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  padding: 0 4px;
+}
+
+.kp-bank-btn {
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid #b9b8b2;
+  background: #f4f3ef;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #3f3f46;
+  cursor: pointer;
+  transition: all 0.1s ease;
+}
+
+.kp-bank-btn.bank-a.selected {
+  background: #1e293b;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+
+.kp-bank-btn.bank-b.selected {
+  background: #d97706;
+  color: #ffffff;
+  border-color: #b45309;
+}
+
+.kp-bank-btn.bank-c.selected {
+  background: #64748b;
+  color: #ffffff;
+  border-color: #475569;
+}
+
+.kp-bank-btn.bank-d.selected {
+  background: #ff4d00;
+  color: #ffffff;
+  border-color: #cc3d00;
+}
+
+/* Right Column Round Tap Tempo Button (Orange OP-1 accent) */
+.kp-tap-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1.5px solid #cc3d00;
+  background: radial-gradient(circle at 35% 35%, #ff6b2b 0%, #ff4d00 75%, #d93f00 100%);
+  color: #ffffff;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.46rem;
+  font-weight: 800;
+  line-height: 1.1;
+  cursor: pointer;
+  box-shadow: 0 3px 8px rgba(255, 77, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.kp-tap-btn:active {
+  transform: translateY(1px);
+}
+
+.kp-right-btns {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.kp-btn-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.kp-rec {
+  color: #ff4d00;
+}
+
+.kp-rec.recording {
+  background: #ff4d00;
+  border-color: #cc3d00;
+  color: #ffffff;
+  box-shadow: 0 0 10px rgba(255, 77, 0, 0.65);
+}
+
+.kp-bottom-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding: 0 10px;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.46rem;
+  color: #71717a;
 }
