@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import Peer, { type DataConnection } from 'peerjs';
 import {
   GRID_SIZE,
   LAYERS,
@@ -243,9 +244,50 @@ type SyncPayload =
   | { type: 'kaoss-output'; output: number }
   | { type: 'kaoss-gate'; enabled: boolean }
   | { type: 'kaoss-speed'; speed: number }
-  | { type: 'mini-kaoss'; active: boolean; x: number; y: number; fx: MiniKaossFx; mix?: number; output?: number };
+  | { type: 'mini-kaoss'; active: boolean; x: number; y: number; fx: MiniKaossFx; mix?: number; output?: number }
+  | { type: 'presence'; member: BandMember }
+  | { type: 'roster'; members: BandMember[] }
+  | {
+      type: 'full-state';
+      grid: Grid4D;
+      bpm: number;
+      playing: boolean;
+      muted: boolean[];
+      soloed: boolean[];
+      delay: DelayParams;
+      reverb: ReverbParams;
+      kaossSlot: number;
+      kaossProg: KaossProgram;
+      kaossOutput: number;
+      kaossGateArp: boolean;
+      kaossGateSpeed: number;
+      roster?: BandMember[];
+    };
 
-type SyncMessage = SyncPayload & { sender: string };
+export interface BandMember {
+  clientId: string;
+  roleId: string;
+  name: string;
+  color: string;
+  isCore: boolean;
+}
+
+const BAND_PRESETS: Omit<BandMember, 'clientId'>[] = [
+  { roleId: 'core', name: 'Core Laptop (Inti)', color: '#ff4d00', isCore: true },
+  { roleId: 'rangga', name: 'Engineer Rangga', color: '#38bdf8', isCore: false },
+  { roleId: 'rici', name: 'Engineer Rici', color: '#22c55e', isCore: false },
+  { roleId: 'iyem', name: 'Engineer Iyem', color: '#f59e0b', isCore: false },
+  { roleId: 'tebo', name: 'Engineer Tebo', color: '#f43f5e', isCore: false },
+  { roleId: 'member5', name: 'Engineer 5', color: '#a855f7', isCore: false },
+];
+
+const HECHT_PASSCODE = 'HECHT';
+
+type SyncMessage = SyncPayload & {
+  sender: string;
+  senderName?: string;
+  senderColor?: string;
+};
 
 const CLIENT_ID = Math.random().toString(36).slice(2, 10);
 
@@ -320,10 +362,53 @@ export default function App() {
   const padKaossActiveRef = useRef<boolean>(false);
   const padLastKaossSendRef = useRef<number>(0);
 
+  // Hecht Band Access Gate & Live Colored Roster
+  const [selectedRole, setSelectedRole] = useState<string>('core');
+  const [customFifthName, setCustomFifthName] = useState<string>('Engineer 5');
+  const [passcodeInput, setPasscodeInput] = useState<string>('');
+  const [gateError, setGateError] = useState<string>('');
+  const [currentMember, setCurrentMember] = useState<BandMember | null>(null);
+  const [onlineRoster, setOnlineRoster] = useState<BandMember[]>([]);
+  const [lastActor, setLastActor] = useState<{ name: string; color: string } | null>(null);
+  const currentMemberRef = useRef<BandMember | null>(null);
+  const onlineRosterRef = useRef<BandMember[]>([]);
+  const connMemberMapRef = useRef<Map<DataConnection, BandMember>>(new Map());
+
+  useEffect(() => {
+    currentMemberRef.current = currentMember;
+  }, [currentMember]);
+
+  useEffect(() => {
+    onlineRosterRef.current = onlineRoster;
+  }, [onlineRoster]);
+
+  // Online Room Sync (WebRTC PeerJS — works on GitHub Pages across iPhone/iPad/Mac/Win)
+  const [roomCode, setRoomCode] = useState<string>('');
+  const [joinInput, setJoinInput] = useState<string>('');
+  const [roomRole, setRoomRole] = useState<'none' | 'host' | 'guest'>('none');
+  const [roomStatus, setRoomStatus] = useState<string>('');
+  const [peerCount, setPeerCount] = useState<number>(0);
+  const peerRef = useRef<Peer | null>(null);
+  const peerConnsRef = useRef<DataConnection[]>([]);
+  const roomRoleRef = useRef<'none' | 'host' | 'guest'>('none');
+
   const sendSync = useCallback(
     (payload: SyncPayload) => {
-      if (!syncEnabled || !import.meta.hot) return;
-      import.meta.hot.send('tenori:sync', { ...payload, sender: CLIENT_ID } as SyncMessage);
+      const me = currentMemberRef.current;
+      const msg: SyncMessage = {
+        ...payload,
+        sender: CLIENT_ID,
+        senderName: me?.name,
+        senderColor: me?.color,
+      };
+      if (syncEnabled && import.meta.hot) {
+        import.meta.hot.send('tenori:sync', msg);
+      }
+      for (const conn of peerConnsRef.current) {
+        if (conn.open) {
+          conn.send(msg);
+        }
+      }
     },
     [syncEnabled]
   );
@@ -506,12 +591,74 @@ export default function App() {
     }
   }, [isPlaying, startPlayback, stopPlayback, sendSync]);
 
-  // Listen to real-time sync events from other devices (e.g. iPhone <-> Laptop)
-  useEffect(() => {
-    if (!syncEnabled || !import.meta.hot) return;
-    const handler = (msg: SyncMessage) => {
+  // Unified handler for incoming sync events (from Local Vite WS or Online PeerJS WebRTC)
+  const handleIncomingSync = useCallback(
+    (msg: SyncMessage, fromConn?: DataConnection) => {
       if (!msg || msg.sender === CLIENT_ID) return;
+
+      if (msg.senderName && msg.senderColor && msg.type !== 'presence' && msg.type !== 'roster') {
+        setLastActor({ name: msg.senderName, color: msg.senderColor });
+      }
+
+      // If we are the WebRTC host, relay to all other connected guests
+      if (roomRoleRef.current === 'host' && fromConn) {
+        for (const conn of peerConnsRef.current) {
+          if (conn !== fromConn && conn.open) {
+            conn.send(msg);
+          }
+        }
+      }
+
       switch (msg.type) {
+        case 'presence': {
+          if (fromConn) {
+            connMemberMapRef.current.set(fromConn, msg.member);
+          }
+          setOnlineRoster((prev) => {
+            const exists = prev.some((m) => m.clientId === msg.member.clientId);
+            const next = exists
+              ? prev.map((m) => (m.clientId === msg.member.clientId ? msg.member : m))
+              : [...prev, msg.member];
+            if (roomRoleRef.current === 'host') {
+              for (const conn of peerConnsRef.current) {
+                if (conn.open) {
+                  conn.send({ sender: CLIENT_ID, type: 'roster', members: next } as SyncMessage);
+                }
+              }
+            }
+            return next;
+          });
+          break;
+        }
+        case 'roster':
+          setOnlineRoster(msg.members);
+          break;
+        case 'full-state':
+          setGrid(msg.grid);
+          setBpm(msg.bpm);
+          if (msg.playing) startPlayback();
+          else stopPlayback();
+          setMuted(msg.muted);
+          setSoloed(msg.soloed);
+          setDelay(msg.delay);
+          setReverb(msg.reverb);
+          setKaossSlot(msg.kaossSlot);
+          setKaossProg(msg.kaossProg);
+          setKaossOutput(msg.kaossOutput);
+          synthEngine.setKaossOutput(msg.kaossOutput);
+          setKaossGateArp(msg.kaossGateArp);
+          setKaossGateSpeed(msg.kaossGateSpeed);
+          if (msg.roster) {
+            setOnlineRoster(() => {
+              const merged = [...msg.roster!];
+              const me = currentMemberRef.current;
+              if (me && !merged.some((m) => m.clientId === me.clientId)) {
+                merged.push(me);
+              }
+              return merged;
+            });
+          }
+          break;
         case 'grid':
           setGrid(msg.grid);
           break;
@@ -591,12 +738,206 @@ export default function App() {
           );
           break;
       }
+    },
+    [startPlayback, stopPlayback, mkpMix, mkpOutput]
+  );
+
+  const handleIncomingSyncRef = useRef(handleIncomingSync);
+  useEffect(() => {
+    handleIncomingSyncRef.current = handleIncomingSync;
+  }, [handleIncomingSync]);
+
+  const fullStateRef = useRef({
+    grid,
+    bpm,
+    isPlaying,
+    muted,
+    soloed,
+    delay,
+    reverb,
+    kaossSlot,
+    kaossProg,
+    kaossOutput,
+    kaossGateArp,
+    kaossGateSpeed,
+  });
+  useEffect(() => {
+    fullStateRef.current = {
+      grid,
+      bpm,
+      isPlaying,
+      muted,
+      soloed,
+      delay,
+      reverb,
+      kaossSlot,
+      kaossProg,
+      kaossOutput,
+      kaossGateArp,
+      kaossGateSpeed,
+    };
+  }, [
+    grid,
+    bpm,
+    isPlaying,
+    muted,
+    soloed,
+    delay,
+    reverb,
+    kaossSlot,
+    kaossProg,
+    kaossOutput,
+    kaossGateArp,
+    kaossGateSpeed,
+  ]);
+
+  const leaveOnlineRoom = useCallback(() => {
+    for (const c of peerConnsRef.current) {
+      c.close();
+    }
+    peerConnsRef.current = [];
+    peerRef.current?.destroy();
+    peerRef.current = null;
+    roomRoleRef.current = 'none';
+    setRoomRole('none');
+    setRoomCode('');
+    setPeerCount(0);
+    setRoomStatus('');
+  }, []);
+
+  const attachPeerConn = useCallback((conn: DataConnection, isHost: boolean) => {
+    conn.on('open', () => {
+      if (!peerConnsRef.current.includes(conn)) {
+        peerConnsRef.current.push(conn);
+      }
+      setPeerCount(peerConnsRef.current.length);
+      setRoomStatus(isHost ? 'Terhubung' : 'Tersambung ke Core Laptop');
+
+      const me = currentMemberRef.current;
+      if (me) {
+        conn.send({ sender: CLIENT_ID, type: 'presence', member: me } as SyncMessage);
+      }
+
+      if (isHost) {
+        const st = fullStateRef.current;
+        const initMsg: SyncMessage = {
+          sender: CLIENT_ID,
+          type: 'full-state',
+          grid: st.grid,
+          bpm: st.bpm,
+          playing: st.isPlaying,
+          muted: st.muted,
+          soloed: st.soloed,
+          delay: st.delay,
+          reverb: st.reverb,
+          kaossSlot: st.kaossSlot,
+          kaossProg: st.kaossProg,
+          kaossOutput: st.kaossOutput,
+          kaossGateArp: st.kaossGateArp,
+          kaossGateSpeed: st.kaossGateSpeed,
+          roster: onlineRosterRef.current,
+        };
+        conn.send(initMsg);
+      }
+    });
+
+    conn.on('data', (data) => {
+      handleIncomingSyncRef.current(data as SyncMessage, conn);
+    });
+
+    conn.on('close', () => {
+      peerConnsRef.current = peerConnsRef.current.filter((c) => c !== conn);
+      setPeerCount(peerConnsRef.current.length);
+      const leftMember = connMemberMapRef.current.get(conn);
+      connMemberMapRef.current.delete(conn);
+      if (leftMember && roomRoleRef.current === 'host') {
+        setOnlineRoster((prev) => {
+          const next = prev.filter((m) => m.clientId !== leftMember.clientId);
+          for (const c of peerConnsRef.current) {
+            if (c.open) {
+              c.send({ sender: CLIENT_ID, type: 'roster', members: next } as SyncMessage);
+            }
+          }
+          return next;
+        });
+      }
+    });
+  }, []);
+
+  const hostOnlineRoom = useCallback(() => {
+    leaveOnlineRoom();
+    const code = String(Math.floor(1000 + Math.random() * 9000));
+    const peerId = `hecht-tenori-${code}`;
+    roomRoleRef.current = 'host';
+    setRoomRole('host');
+    setRoomCode(code);
+    setRoomStatus('Membuka room...');
+
+    const peer = new Peer(peerId);
+    peerRef.current = peer;
+
+    peer.on('open', () => {
+      setRoomStatus('Menunggu iPhone/iPad...');
+    });
+
+    peer.on('connection', (conn) => {
+      attachPeerConn(conn, true);
+    });
+
+    peer.on('error', () => {
+      setRoomStatus('Gagal koneksi PeerJS');
+    });
+  }, [leaveOnlineRoom, attachPeerConn]);
+
+  const joinOnlineRoom = useCallback(
+    (targetCode: string) => {
+      const clean = targetCode.trim().replace(/[^0-9a-zA-Z]/g, '');
+      if (!clean) return;
+      leaveOnlineRoom();
+      roomRoleRef.current = 'guest';
+      setRoomRole('guest');
+      setRoomCode(clean);
+      setRoomStatus(`Menyambung ${clean}...`);
+
+      const peer = new Peer();
+      peerRef.current = peer;
+
+      peer.on('open', () => {
+        const conn = peer.connect(`hecht-tenori-${clean}`, { reliable: true });
+        attachPeerConn(conn, false);
+      });
+
+      peer.on('error', () => {
+        setRoomStatus('Room tidak ditemukan');
+      });
+    },
+    [leaveOnlineRoom, attachPeerConn]
+  );
+
+  // Auto-join if URL contains ?room=XXXX
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const urlRoom = params.get('room');
+    if (urlRoom) {
+      setJoinInput(urlRoom);
+      joinOnlineRoom(urlRoom);
+    }
+    return () => {
+      leaveOnlineRoom();
+    };
+  }, [joinOnlineRoom, leaveOnlineRoom]);
+
+  // Listen to real-time sync events from local Vite WebSocket (dev --host)
+  useEffect(() => {
+    if (!syncEnabled || !import.meta.hot) return;
+    const handler = (msg: SyncMessage) => {
+      handleIncomingSync(msg);
     };
     import.meta.hot.on('tenori:sync', handler);
     return () => {
       import.meta.hot?.off('tenori:sync', handler);
     };
-  }, [syncEnabled, startPlayback, stopPlayback]);
+  }, [syncEnabled, handleIncomingSync]);
 
   useEffect(() => {
     return () => {
@@ -1140,8 +1481,104 @@ export default function App() {
     sendSync({ type: 'mini-kaoss', active: false, x: 0.5, y: 0.5, fx: mkpFx, mix: mkpMix, output: mkpOutput });
   };
 
+  const handleUnlockBand = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (passcodeInput.trim().toUpperCase() !== HECHT_PASSCODE) {
+      setGateError('Passcode salah! Khusus anggota band HECHT.');
+      return;
+    }
+    const preset = BAND_PRESETS.find((p) => p.roleId === selectedRole) ?? BAND_PRESETS[0];
+    const finalName =
+      preset.roleId === 'member5' && customFifthName.trim()
+        ? customFifthName.trim()
+        : preset.name;
+    const member: BandMember = {
+      clientId: CLIENT_ID,
+      roleId: preset.roleId,
+      name: finalName,
+      color: preset.color,
+      isCore: preset.isCore,
+    };
+    setCurrentMember(member);
+    currentMemberRef.current = member;
+    setOnlineRoster([member]);
+    setGateError('');
+
+    // Broadcast presence if already connected in local Wi-Fi or room
+    sendSync({ type: 'presence', member });
+
+    // Auto-host if Core Laptop, or auto-join if ?room= is in URL
+    const urlRoom = new URLSearchParams(window.location.search).get('room');
+    if (urlRoom) {
+      setJoinInput(urlRoom);
+      joinOnlineRoom(urlRoom);
+    } else if (member.isCore && !import.meta.hot) {
+      hostOnlineRoom();
+    }
+  };
+
   const activeKaossMem = KAOSS_MEM_PROGRAMS.find((m) => m.slot === kaossSlot) ?? KAOSS_MEM_PROGRAMS[0];
   const kaossLcdText = kaossDisplayMode === 'BPM' ? String(bpm).padStart(3, '0') : activeKaossMem.code;
+
+  if (!currentMember) {
+    return (
+      <div className="hecht-gate-backdrop">
+        <form className="hecht-gate-card" onSubmit={handleUnlockBand}>
+          <div className="hecht-gate-header">
+            <span className="led-indicator" />
+            <div>
+              <div className="brand-maker">hecht-engineering</div>
+              <h2>HECHT BAND STUDIO ACCESS</h2>
+            </div>
+          </div>
+          <p className="hecht-gate-sub">
+            Halaman khusus 1 Laptop Inti &amp; 5 Personil Band Hecht. Pilih identitas Anda:
+          </p>
+
+          <div className="hecht-role-grid">
+            {BAND_PRESETS.map((p) => (
+              <button
+                key={p.roleId}
+                type="button"
+                className={`hecht-role-btn ${selectedRole === p.roleId ? 'selected' : ''}`}
+                style={{ '--member-color': p.color } as React.CSSProperties}
+                onClick={() => setSelectedRole(p.roleId)}
+              >
+                <span className="hecht-role-dot" style={{ background: p.color }} />
+                <span>{p.name}</span>
+              </button>
+            ))}
+          </div>
+
+          {selectedRole === 'member5' && (
+            <input
+              type="text"
+              className="hecht-gate-input"
+              placeholder="Nama Engineer 5 (opsional)"
+              value={customFifthName}
+              onChange={(e) => setCustomFifthName(e.target.value)}
+              maxLength={24}
+            />
+          )}
+
+          <input
+            type="password"
+            className="hecht-gate-input"
+            placeholder="Masukkan Passcode Band (HECHT)"
+            value={passcodeInput}
+            onChange={(e) => setPasscodeInput(e.target.value)}
+            autoFocus
+          />
+
+          {gateError && <div className="hecht-gate-error">{gateError}</div>}
+
+          <button type="submit" className="btn btn-play hecht-gate-submit">
+            MASUK STUDIO →
+          </button>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="desk-canvas">
@@ -1228,6 +1665,80 @@ export default function App() {
               </span>
             </div>
           </header>
+
+          {/* Online Room Sync Bar (WebRTC for GitHub Pages / Internet) */}
+          <div className="room-sync-bar">
+            {roomRole === 'none' ? (
+              <>
+                <span className="room-title">🌐 ONLINE SYNC</span>
+                <button type="button" className="btn btn-room" onClick={hostOnlineRoom}>
+                  HOST ROOM
+                </button>
+                <div className="room-join-group">
+                  <input
+                    type="text"
+                    className="room-input"
+                    placeholder="Kode Room (4 digit)"
+                    value={joinInput}
+                    onChange={(e) => setJoinInput(e.target.value)}
+                    maxLength={8}
+                  />
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => joinOnlineRoom(joinInput)}
+                  >
+                    JOIN
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <span className="room-live-badge">
+                  ● {roomRole === 'host' ? 'HOST' : 'GUEST'} ROOM: <strong>{roomCode}</strong> ({peerCount} device)
+                </span>
+                <span className="room-status-text">{roomStatus}</span>
+                {roomRole === 'host' && (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      const url = `${window.location.origin}${window.location.pathname}?room=${roomCode}`;
+                      void navigator.clipboard?.writeText(url);
+                      setRoomStatus('Link disalin!');
+                    }}
+                  >
+                    📋 COPY LINK
+                  </button>
+                )}
+                <button type="button" className="btn btn-danger" onClick={leaveOnlineRoom}>
+                  ✕ LEAVE
+                </button>
+              </>
+            )}
+          </div>
+
+          {/* Live Color-Coded Band Roster */}
+          <div className="band-roster-bar">
+            <span className="roster-label">ONLINE:</span>
+            <div className="roster-pills">
+              {onlineRoster.map((m) => (
+                <span
+                  key={m.clientId}
+                  className={`roster-pill ${m.clientId === CLIENT_ID ? 'is-me' : ''}`}
+                  style={{ '--member-color': m.color } as React.CSSProperties}
+                >
+                  <span className="roster-dot" style={{ background: m.color, boxShadow: `0 0 8px ${m.color}` }} />
+                  <span>{m.name}</span>
+                </span>
+              ))}
+            </div>
+            {lastActor && (
+              <span className="roster-activity" style={{ color: lastActor.color }}>
+                ● {lastActor.name} aktif
+              </span>
+            )}
+          </div>
 
           <div className="main-workspace">
             <aside className="side-panel">
@@ -1909,6 +2420,28 @@ export default function App() {
                   bottom: `${mkpPos.y * 100}%`,
                 }}
               />
+            )}
+          </div>
+
+          {/* Live Color-Coded Band Roster */}
+          <div className="band-roster-bar">
+            <span className="roster-label">ONLINE:</span>
+            <div className="roster-pills">
+              {onlineRoster.map((m) => (
+                <span
+                  key={m.clientId}
+                  className={`roster-pill ${m.clientId === CLIENT_ID ? 'is-me' : ''}`}
+                  style={{ '--member-color': m.color } as React.CSSProperties}
+                >
+                  <span className="roster-dot" style={{ background: m.color, boxShadow: `0 0 8px ${m.color}` }} />
+                  <span>{m.name}</span>
+                </span>
+              ))}
+            </div>
+            {lastActor && (
+              <span className="roster-activity" style={{ color: lastActor.color }}>
+                ● {lastActor.name} aktif
+              </span>
             )}
           </div>
 

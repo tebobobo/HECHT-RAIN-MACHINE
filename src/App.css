@@ -222,6 +222,227 @@ body {
   box-shadow: 0 0 8px rgba(74, 222, 128, 0.35);
 }
 
+/* Online Room Sync Bar (WebRTC) */
+.room-sync-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #dcdbd6;
+  border: 1px solid #b5b4ae;
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.74rem;
+}
+
+.room-title {
+  font-weight: 800;
+  color: #3f3f46;
+  letter-spacing: 0.6px;
+}
+
+.room-join-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.room-input {
+  width: 145px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid #9ca3af;
+  background: #ffffff;
+  color: #18181b;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.btn-room {
+  background: #18181b;
+  border-color: #3f3f46;
+  color: #ffffff;
+}
+
+.btn-room:hover {
+  background: #27272a;
+}
+
+.room-live-badge {
+  color: #15803d;
+  font-weight: 800;
+}
+
+.room-status-text {
+  color: #52525b;
+  font-size: 0.7rem;
+}
+
+/* =========================================
+   HECHT BAND GATE & COLOR-CODED ROSTER
+   ========================================= */
+.hecht-gate-backdrop {
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: #eae9e5;
+}
+
+.hecht-gate-card {
+  width: 100%;
+  max-width: 460px;
+  background: linear-gradient(180deg, #f4f3ef 0%, #dcdbd6 100%);
+  border: 2px solid #9ca3af;
+  border-radius: 14px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2), inset 0 1px 0 #ffffff;
+}
+
+.hecht-gate-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hecht-gate-header h2 {
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #18181b;
+  letter-spacing: 0.8px;
+}
+
+.hecht-gate-sub {
+  font-size: 0.78rem;
+  color: #52525b;
+}
+
+.hecht-role-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.hecht-role-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1.5px solid #b5b4ae;
+  background: #faf9f5;
+  color: #18181b;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.12s ease;
+}
+
+.hecht-role-btn.selected {
+  background: #18181b;
+  color: #ffffff;
+  border-color: var(--member-color, #ff4d00);
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
+}
+
+.hecht-role-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.hecht-gate-input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1.5px solid #9ca3af;
+  background: #ffffff;
+  color: #18181b;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.hecht-gate-error {
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #dc2626;
+}
+
+.hecht-gate-submit {
+  width: 100%;
+  padding: 11px;
+  font-size: 0.85rem;
+}
+
+/* Live Colored Band Roster Bar */
+.band-roster-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  background: #18181b;
+  border: 1px solid #3f3f46;
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-family: ui-monospace, 'Consolas', monospace;
+}
+
+.roster-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #a1a1aa;
+  letter-spacing: 0.8px;
+}
+
+.roster-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1;
+}
+
+.roster-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #27272a;
+  border: 1px solid var(--member-color, #52525b);
+  color: #f4f4f5;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.roster-pill.is-me {
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.15);
+}
+
+.roster-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.roster-activity {
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
 .control-item {
   display: flex;
   align-items: center;
