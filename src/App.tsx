@@ -289,6 +289,15 @@ type SyncMessage = SyncPayload & {
   senderColor?: string;
 };
 
+const PEER_ICE_CONFIG = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+  ],
+};
+
 const CLIENT_ID = Math.random().toString(36).slice(2, 10);
 
 export default function App() {
@@ -391,6 +400,7 @@ export default function App() {
   const peerRef = useRef<Peer | null>(null);
   const peerConnsRef = useRef<DataConnection[]>([]);
   const roomRoleRef = useRef<'none' | 'host' | 'guest'>('none');
+  const joinTimeoutRef = useRef<number | null>(null);
 
   const sendSync = useCallback(
     (payload: SyncPayload) => {
@@ -792,6 +802,10 @@ export default function App() {
   ]);
 
   const leaveOnlineRoom = useCallback(() => {
+    if (joinTimeoutRef.current !== null) {
+      clearTimeout(joinTimeoutRef.current);
+      joinTimeoutRef.current = null;
+    }
     for (const c of peerConnsRef.current) {
       c.close();
     }
@@ -806,7 +820,11 @@ export default function App() {
   }, []);
 
   const attachPeerConn = useCallback((conn: DataConnection, isHost: boolean) => {
-    conn.on('open', () => {
+    const handleOpen = () => {
+      if (joinTimeoutRef.current !== null) {
+        clearTimeout(joinTimeoutRef.current);
+        joinTimeoutRef.current = null;
+      }
       if (!peerConnsRef.current.includes(conn)) {
         peerConnsRef.current.push(conn);
       }
@@ -839,15 +857,27 @@ export default function App() {
         };
         conn.send(initMsg);
       }
-    });
+    };
+
+    conn.on('open', handleOpen);
+    if (conn.open) {
+      handleOpen();
+    }
 
     conn.on('data', (data) => {
       handleIncomingSyncRef.current(data as SyncMessage, conn);
     });
 
+    conn.on('error', () => {
+      setRoomStatus('Koneksi terputus / gagal');
+    });
+
     conn.on('close', () => {
       peerConnsRef.current = peerConnsRef.current.filter((c) => c !== conn);
       setPeerCount(peerConnsRef.current.length);
+      if (!isHost) {
+        setRoomStatus('Terputus dari Host');
+      }
       const leftMember = connMemberMapRef.current.get(conn);
       connMemberMapRef.current.delete(conn);
       if (leftMember && roomRoleRef.current === 'host') {
@@ -873,7 +903,7 @@ export default function App() {
     setRoomCode(code);
     setRoomStatus('Membuka room...');
 
-    const peer = new Peer(peerId);
+    const peer = new Peer(peerId, { config: PEER_ICE_CONFIG });
     peerRef.current = peer;
 
     peer.on('open', () => {
@@ -884,8 +914,8 @@ export default function App() {
       attachPeerConn(conn, true);
     });
 
-    peer.on('error', () => {
-      setRoomStatus('Gagal koneksi PeerJS');
+    peer.on('error', (err) => {
+      setRoomStatus(`Error Host: ${err.type || 'PeerJS'}`);
     });
   }, [leaveOnlineRoom, attachPeerConn]);
 
@@ -899,33 +929,46 @@ export default function App() {
       setRoomCode(clean);
       setRoomStatus(`Menyambung ${clean}...`);
 
-      const peer = new Peer();
+      const peer = new Peer({ config: PEER_ICE_CONFIG });
       peerRef.current = peer;
 
+      joinTimeoutRef.current = window.setTimeout(() => {
+        if (peerConnsRef.current.length === 0) {
+          setRoomStatus('Timeout — cek kode room & internet');
+        }
+      }, 12000);
+
       peer.on('open', () => {
-        const conn = peer.connect(`hecht-tenori-${clean}`, { reliable: true });
+        const conn = peer.connect(`hecht-tenori-${clean}`, { serialization: 'json' });
         attachPeerConn(conn, false);
       });
 
-      peer.on('error', () => {
-        setRoomStatus('Room tidak ditemukan');
+      peer.on('error', (err) => {
+        if (joinTimeoutRef.current !== null) {
+          clearTimeout(joinTimeoutRef.current);
+          joinTimeoutRef.current = null;
+        }
+        setRoomStatus(
+          err.type === 'peer-unavailable'
+            ? `Room ${clean} tidak aktif`
+            : `Gagal: ${err.type || 'koneksi'}`
+        );
       });
     },
     [leaveOnlineRoom, attachPeerConn]
   );
 
-  // Auto-join if URL contains ?room=XXXX
+  // Prefill room code if URL contains ?room=XXXX (auto-joins after Band Gate unlock)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const urlRoom = params.get('room');
     if (urlRoom) {
       setJoinInput(urlRoom);
-      joinOnlineRoom(urlRoom);
     }
     return () => {
       leaveOnlineRoom();
     };
-  }, [joinOnlineRoom, leaveOnlineRoom]);
+  }, [leaveOnlineRoom]);
 
   // Listen to real-time sync events from local Vite WebSocket (dev --host)
   useEffect(() => {
