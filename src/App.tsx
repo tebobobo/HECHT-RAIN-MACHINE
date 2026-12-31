@@ -6,6 +6,7 @@ import {
   Dl4Mode,
   ReverbMode,
   KaossProgram,
+  MiniKaossFx,
   DelayParams,
   ReverbParams,
   synthEngine,
@@ -63,6 +64,7 @@ function DraggableWindow({
   return (
     <div
       className="draggable-window"
+      data-window={id}
       style={{ transform: `translate(${pos.x}px, ${pos.y}px)`, zIndex }}
       onPointerDown={() => onFocus(id)}
     >
@@ -225,6 +227,28 @@ const KAOSS_IDLE_PATTERN = new Set([
   '7-0', '7-2', '7-5', '7-7',
 ]);
 
+type SyncPayload =
+  | { type: 'grid'; grid: Grid4D }
+  | { type: 'cell'; layer: LayerIndex; row: number; col: number; val: boolean }
+  | { type: 'bpm'; bpm: number }
+  | { type: 'play'; playing: boolean }
+  | { type: 'muted'; muted: boolean[] }
+  | { type: 'soloed'; soloed: boolean[] }
+  | { type: 'delay'; delay: DelayParams }
+  | { type: 'reverb'; reverb: ReverbParams }
+  | { type: 'kaoss-start'; x: number; y: number; prog: KaossProgram }
+  | { type: 'kaoss-move'; x: number; y: number; prog: KaossProgram }
+  | { type: 'kaoss-stop' }
+  | { type: 'kaoss-prog'; slot: number; prog: KaossProgram }
+  | { type: 'kaoss-output'; output: number }
+  | { type: 'kaoss-gate'; enabled: boolean }
+  | { type: 'kaoss-speed'; speed: number }
+  | { type: 'mini-kaoss'; active: boolean; x: number; y: number; fx: MiniKaossFx; mix?: number; output?: number };
+
+type SyncMessage = SyncPayload & { sender: string };
+
+const CLIENT_ID = Math.random().toString(36).slice(2, 10);
+
 export default function App() {
   const [grid, setGrid] = useState<Grid4D>(createEmptyGrid);
   const [activeLayer, setActiveLayer] = useState<LayerIndex>(0);
@@ -276,7 +300,63 @@ export default function App() {
   const kaossGateTimerRef = useRef<number | null>(null);
   const kaossActivePosRef = useRef<{ x: number; y: number } | null>(null);
 
-  const [zOrder, setZOrder] = useState<string[]>(['tenori', 'dl4', 'empress', 'kaoss']);
+  // Mini Kaoss Pad LFO Filter state (controlled by touch OR Left Analog Stick)
+  const [mkpFx, setMkpFx] = useState<MiniKaossFx>('lpf');
+  const [mkpHold, setMkpHold] = useState<boolean>(false);
+  const [mkpMix, setMkpMix] = useState<number>(0.85);
+  const [mkpOutput, setMkpOutput] = useState<number>(1.0);
+  const [mkpPos, setMkpPos] = useState<{ x: number; y: number } | null>(null);
+  const mkpActiveRef = useRef<boolean>(false);
+  const padMkpLastSendRef = useRef<number>(0);
+
+  const [zOrder, setZOrder] = useState<string[]>(['tenori', 'dl4', 'empress', 'kaoss', 'minikp']);
+  const [syncEnabled, setSyncEnabled] = useState<boolean>(Boolean(import.meta.hot));
+  const [audioMuted, setAudioMuted] = useState<boolean>(false);
+  const [gamepadConnected, setGamepadConnected] = useState<boolean>(false);
+  const [gamepadName, setGamepadName] = useState<string>('');
+  const [padLastBtn, setPadLastBtn] = useState<string>('');
+  const padConnectedRef = useRef<boolean>(false);
+  const prevPadBtnsRef = useRef<boolean[]>([]);
+  const padKaossActiveRef = useRef<boolean>(false);
+  const padLastKaossSendRef = useRef<number>(0);
+
+  const sendSync = useCallback(
+    (payload: SyncPayload) => {
+      if (!syncEnabled || !import.meta.hot) return;
+      import.meta.hot.send('tenori:sync', { ...payload, sender: CLIENT_ID } as SyncMessage);
+    },
+    [syncEnabled]
+  );
+
+  const updateDelay = useCallback(
+    (updater: DelayParams | ((prev: DelayParams) => DelayParams)) => {
+      setDelay((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        sendSync({ type: 'delay', delay: next });
+        return next;
+      });
+    },
+    [sendSync]
+  );
+
+  const updateReverb = useCallback(
+    (updater: ReverbParams | ((prev: ReverbParams) => ReverbParams)) => {
+      setReverb((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        sendSync({ type: 'reverb', reverb: next });
+        return next;
+      });
+    },
+    [sendSync]
+  );
+
+  const toggleAudioMute = useCallback(() => {
+    setAudioMuted((prev) => {
+      const next = !prev;
+      synthEngine.setMasterMuted(next);
+      return next;
+    });
+  }, []);
 
   const bringToFront = useCallback((id: string) => {
     setZOrder((prev) => (prev[prev.length - 1] === id ? prev : [...prev.filter((i) => i !== id), id]));
@@ -419,10 +499,104 @@ export default function App() {
   const togglePlay = useCallback(() => {
     if (isPlaying) {
       stopPlayback();
+      sendSync({ type: 'play', playing: false });
     } else {
       startPlayback();
+      sendSync({ type: 'play', playing: true });
     }
-  }, [isPlaying, startPlayback, stopPlayback]);
+  }, [isPlaying, startPlayback, stopPlayback, sendSync]);
+
+  // Listen to real-time sync events from other devices (e.g. iPhone <-> Laptop)
+  useEffect(() => {
+    if (!syncEnabled || !import.meta.hot) return;
+    const handler = (msg: SyncMessage) => {
+      if (!msg || msg.sender === CLIENT_ID) return;
+      switch (msg.type) {
+        case 'grid':
+          setGrid(msg.grid);
+          break;
+        case 'cell':
+          setGrid((prev) =>
+            prev.map((layerGrid, lIdx) =>
+              lIdx === msg.layer
+                ? layerGrid.map((rArr, rIdx) =>
+                    rIdx === msg.row
+                      ? rArr.map((v, cIdx) => (cIdx === msg.col ? msg.val : v))
+                      : rArr
+                  )
+                : layerGrid
+            )
+          );
+          if (msg.val) {
+            synthEngine.triggerNote(msg.layer, msg.row);
+          }
+          break;
+        case 'bpm':
+          setBpm(msg.bpm);
+          break;
+        case 'play':
+          if (msg.playing) startPlayback();
+          else stopPlayback();
+          break;
+        case 'muted':
+          setMuted(msg.muted);
+          break;
+        case 'soloed':
+          setSoloed(msg.soloed);
+          break;
+        case 'delay':
+          setDelay(msg.delay);
+          break;
+        case 'reverb':
+          setReverb(msg.reverb);
+          break;
+        case 'kaoss-start':
+          synthEngine.startKaoss(msg.x, msg.y, msg.prog);
+          setKaossPos({ x: msg.x, y: msg.y });
+          break;
+        case 'kaoss-move':
+          synthEngine.moveKaoss(msg.x, msg.y, msg.prog);
+          setKaossPos({ x: msg.x, y: msg.y });
+          break;
+        case 'kaoss-stop':
+          synthEngine.stopKaoss();
+          setKaossPos(null);
+          break;
+        case 'kaoss-prog':
+          setKaossSlot(msg.slot);
+          setKaossProg(msg.prog);
+          break;
+        case 'kaoss-output':
+          setKaossOutput(msg.output);
+          synthEngine.setKaossOutput(msg.output);
+          break;
+        case 'kaoss-gate':
+          setKaossGateArp(msg.enabled);
+          break;
+        case 'kaoss-speed':
+          setKaossGateSpeed(msg.speed);
+          break;
+        case 'mini-kaoss':
+          setMkpFx(msg.fx);
+          if (typeof msg.mix === 'number') setMkpMix(msg.mix);
+          if (typeof msg.output === 'number') setMkpOutput(msg.output);
+          setMkpPos(msg.active ? { x: msg.x, y: msg.y } : null);
+          synthEngine.setMiniKaoss(
+            msg.active,
+            msg.x,
+            msg.y,
+            msg.fx,
+            msg.mix ?? mkpMix,
+            msg.output ?? mkpOutput
+          );
+          break;
+      }
+    };
+    import.meta.hot.on('tenori:sync', handler);
+    return () => {
+      import.meta.hot?.off('tenori:sync', handler);
+    };
+  }, [syncEnabled, startPlayback, stopPlayback]);
 
   useEffect(() => {
     return () => {
@@ -454,8 +628,9 @@ export default function App() {
       const avgMs = total / (taps.length - 1);
       const newBpm = Math.min(200, Math.max(60, Math.round(60000 / avgMs)));
       setBpm(newBpm);
+      sendSync({ type: 'bpm', bpm: newBpm });
     }
-  }, []);
+  }, [sendSync]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -472,46 +647,296 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [togglePlay, handleTapTempo]);
 
+  // Keep latest callbacks in a ref for the Gamepad polling loop (Rexus Daxa / XInput)
+  const padCallbacksRef = useRef({
+    togglePlay,
+    handleTapTempo,
+    sendSync,
+    kaossProg,
+    mkpFx,
+    mkpHold,
+    mkpMix,
+    mkpOutput,
+    lightKaossPadCell: (_x: number, _y: number) => {},
+  });
+  useEffect(() => {
+    padCallbacksRef.current = {
+      togglePlay,
+      handleTapTempo,
+      sendSync,
+      kaossProg,
+      mkpFx,
+      mkpHold,
+      mkpMix,
+      mkpOutput,
+      lightKaossPadCell: (x: number, y: number) => {
+        const col = Math.min(7, Math.max(0, Math.floor(x * 8)));
+        const row = Math.min(7, Math.max(0, Math.floor((1 - y) * 8)));
+        const now = Date.now();
+        setKaossTrail((prev) => {
+          const next: Record<string, number> = {};
+          for (const [k, ts] of Object.entries(prev)) {
+            if (now - ts < 500) next[k] = ts;
+          }
+          next[`${row}-${col}`] = now;
+          return next;
+        });
+      },
+    };
+  }, [togglePlay, handleTapTempo, sendSync, kaossProg, mkpFx, mkpHold, mkpMix, mkpOutput]);
+
+  // Rexus Daxa / Standard Gamepad API integration
+  useEffect(() => {
+    const onConnect = (e: GamepadEvent) => {
+      padConnectedRef.current = true;
+      setGamepadConnected(true);
+      setGamepadName(e.gamepad.id);
+    };
+    const onDisconnect = () => {
+      padConnectedRef.current = false;
+      setGamepadConnected(false);
+      setGamepadName('');
+      setPadLastBtn('');
+      if (padKaossActiveRef.current) {
+        padKaossActiveRef.current = false;
+        synthEngine.stopKaoss();
+        setKaossPos(null);
+        padCallbacksRef.current.sendSync({ type: 'kaoss-stop' });
+      }
+    };
+
+    window.addEventListener('gamepadconnected', onConnect);
+    window.addEventListener('gamepaddisconnected', onDisconnect);
+
+    let rafId = 0;
+    const pollGamepad = () => {
+      const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
+      const pad = Array.from(gamepads).find((g): g is Gamepad => g !== null);
+
+      if (pad) {
+        if (!padConnectedRef.current) {
+          padConnectedRef.current = true;
+          setGamepadConnected(true);
+          setGamepadName(pad.id);
+        }
+
+        const btns = pad.buttons.map((b) => b.pressed || b.value > 0.35);
+        const prev = prevPadBtnsRef.current;
+        const justPressed = (idx: number) => Boolean(btns[idx] && !prev[idx]);
+        const cbs = padCallbacksRef.current;
+
+        // Track last pressed button index for quick diagnostics
+        for (let i = 0; i < btns.length; i++) {
+          if (justPressed(i)) {
+            setPadLastBtn(`B${i}`);
+            break;
+          }
+        }
+
+        // Start (9): Play / Stop
+        if (justPressed(9)) {
+          synthEngine.ensureContext();
+          cbs.togglePlay();
+        }
+        // Select / Back (8): Tap Tempo
+        if (justPressed(8)) {
+          cbs.handleTapTempo();
+        }
+        // D-Pad Up/Down (12/13): Switch active layer
+        if (justPressed(12)) {
+          setActiveLayer((l) => ((l + 3) % 4) as LayerIndex);
+        }
+        if (justPressed(13)) {
+          setActiveLayer((l) => ((l + 1) % 4) as LayerIndex);
+        }
+        // D-Pad Left/Right (14/15): BPM -2 / +2
+        if (justPressed(14)) {
+          setBpm((b) => {
+            const next = Math.max(60, b - 2);
+            cbs.sendSync({ type: 'bpm', bpm: next });
+            return next;
+          });
+        }
+        if (justPressed(15)) {
+          setBpm((b) => {
+            const next = Math.min(200, b + 2);
+            cbs.sendSync({ type: 'bpm', bpm: next });
+            return next;
+          });
+        }
+        // A/B/X/Y (0/1/2/3): Mute Layer 1-4
+        for (let i = 0; i < 4; i++) {
+          if (justPressed(i)) {
+            setMuted((m) => {
+              const next = m.map((v, idx) => (idx === i ? !v : v));
+              cbs.sendSync({ type: 'muted', muted: next });
+              return next;
+            });
+          }
+        }
+        // L1 (4): Toggle DL4 MkII Delay
+        if (justPressed(4)) {
+          synthEngine.ensureContext();
+          setDelay((d) => {
+            const next = { ...d, enabled: !d.enabled };
+            cbs.sendSync({ type: 'delay', delay: next });
+            return next;
+          });
+        }
+        // R1 (5): Toggle Empress Reverb
+        if (justPressed(5)) {
+          synthEngine.ensureContext();
+          setReverb((r) => {
+            const next = { ...r, enabled: !r.enabled };
+            cbs.sendSync({ type: 'reverb', reverb: next });
+            return next;
+          });
+        }
+
+        // --- LEFT ANALOG (axes 0,1) or LT/L2 (6): Mini Kaoss Pad Master FX ---
+        const ltPressed = Boolean(pad.buttons[6] && (pad.buttons[6].pressed || pad.buttons[6].value > 0.2));
+        const lx = pad.axes[0] ?? 0;
+        const ly = pad.axes[1] ?? 0;
+        const lMag = Math.hypot(lx, ly);
+        const mkpShouldPlay = ltPressed || lMag > 0.18;
+        const mkpX = Math.min(1, Math.max(0, (lx + 1) / 2));
+        const mkpY = Math.min(1, Math.max(0, (1 - ly) / 2));
+
+        if (mkpShouldPlay) {
+          synthEngine.ensureContext();
+          mkpActiveRef.current = true;
+          synthEngine.setMiniKaoss(true, mkpX, mkpY, cbs.mkpFx, cbs.mkpMix, cbs.mkpOutput);
+          setMkpPos({ x: mkpX, y: mkpY });
+          const now = performance.now();
+          if (now - padMkpLastSendRef.current > 35) {
+            padMkpLastSendRef.current = now;
+            cbs.sendSync({
+              type: 'mini-kaoss',
+              active: true,
+              x: mkpX,
+              y: mkpY,
+              fx: cbs.mkpFx,
+              mix: cbs.mkpMix,
+              output: cbs.mkpOutput,
+            });
+          }
+        } else if (mkpActiveRef.current && !cbs.mkpHold) {
+          mkpActiveRef.current = false;
+          synthEngine.setMiniKaoss(false, 0.5, 0.5, cbs.mkpFx, cbs.mkpMix, cbs.mkpOutput);
+          setMkpPos(null);
+          cbs.sendSync({
+            type: 'mini-kaoss',
+            active: false,
+            x: 0.5,
+            y: 0.5,
+            fx: cbs.mkpFx,
+            mix: cbs.mkpMix,
+            output: cbs.mkpOutput,
+          });
+        }
+
+        // --- RIGHT ANALOG (axes 2,3) or RT/R2 (7): Korg Kaossilator Pro+ Synth ---
+        const rtPressed = Boolean(pad.buttons[7] && (pad.buttons[7].pressed || pad.buttons[7].value > 0.2));
+        const rx = pad.axes[2] ?? 0;
+        const ry = pad.axes[3] ?? 0;
+        const rMag = Math.hypot(rx, ry);
+        const shouldPlayKaoss = rtPressed || rMag > 0.18;
+        const x = Math.min(1, Math.max(0, (rx + 1) / 2));
+        const y = Math.min(1, Math.max(0, (1 - ry) / 2));
+
+        if (shouldPlayKaoss) {
+          if (!padKaossActiveRef.current) {
+            padKaossActiveRef.current = true;
+            synthEngine.ensureContext();
+            synthEngine.startKaoss(x, y, cbs.kaossProg);
+            setKaossPos({ x, y });
+            cbs.lightKaossPadCell(x, y);
+            cbs.sendSync({ type: 'kaoss-start', x, y, prog: cbs.kaossProg });
+          } else {
+            synthEngine.moveKaoss(x, y, cbs.kaossProg);
+            setKaossPos({ x, y });
+            cbs.lightKaossPadCell(x, y);
+            const now = performance.now();
+            if (now - padLastKaossSendRef.current > 35) {
+              padLastKaossSendRef.current = now;
+              cbs.sendSync({ type: 'kaoss-move', x, y, prog: cbs.kaossProg });
+            }
+          }
+        } else if (padKaossActiveRef.current) {
+          padKaossActiveRef.current = false;
+          synthEngine.stopKaoss();
+          setKaossPos(null);
+          cbs.sendSync({ type: 'kaoss-stop' });
+        }
+
+        prevPadBtnsRef.current = btns;
+      }
+
+      rafId = requestAnimationFrame(pollGamepad);
+    };
+
+    rafId = requestAnimationFrame(pollGamepad);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('gamepadconnected', onConnect);
+      window.removeEventListener('gamepaddisconnected', onDisconnect);
+    };
+  }, []);
+
   const toggleCell = useCallback(
     (row: number, col: number) => {
       synthEngine.ensureContext();
       setGrid((prev) => {
+        const newVal = !prev[activeLayer][row][col];
         const next = prev.map((layerGrid, lIdx) =>
           lIdx === activeLayer
             ? layerGrid.map((rArr, rIdx) =>
-                rIdx === row ? rArr.map((val, cIdx) => (cIdx === col ? !val : val)) : rArr
+                rIdx === row ? rArr.map((val, cIdx) => (cIdx === col ? newVal : val)) : rArr
               )
             : layerGrid
         );
-        if (next[activeLayer][row][col]) {
+        if (newVal) {
           synthEngine.triggerNote(activeLayer, row);
         }
+        sendSync({ type: 'cell', layer: activeLayer, row, col, val: newVal });
         return next;
       });
     },
-    [activeLayer]
+    [activeLayer, sendSync]
   );
 
   const toggleMute = (idx: number) => {
-    setMuted((prev) => prev.map((v, i) => (i === idx ? !v : v)));
+    setMuted((prev) => {
+      const next = prev.map((v, i) => (i === idx ? !v : v));
+      sendSync({ type: 'muted', muted: next });
+      return next;
+    });
   };
 
   const toggleSolo = (idx: number) => {
-    setSoloed((prev) => prev.map((v, i) => (i === idx ? !v : v)));
+    setSoloed((prev) => {
+      const next = prev.map((v, i) => (i === idx ? !v : v));
+      sendSync({ type: 'soloed', soloed: next });
+      return next;
+    });
   };
 
   const clearLayer = () => {
-    setGrid((prev) =>
-      prev.map((layerGrid, idx) =>
+    setGrid((prev) => {
+      const next = prev.map((layerGrid, idx) =>
         idx === activeLayer
           ? Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(false))
           : layerGrid
-      )
-    );
+      );
+      sendSync({ type: 'grid', grid: next });
+      return next;
+    });
   };
 
   const clearAll = () => {
-    setGrid(createEmptyGrid());
+    const empty = createEmptyGrid();
+    setGrid(empty);
+    sendSync({ type: 'grid', grid: empty });
   };
 
   const exportJSON = () => {
@@ -563,12 +988,12 @@ export default function App() {
   const handleDl4Preset = (slot: 'A' | 'B' | 'C') => {
     synthEngine.ensureContext();
     if (dl4Preset === slot && delay.enabled) {
-      setDelay((d) => ({ ...d, enabled: false }));
+      updateDelay((d) => ({ ...d, enabled: false }));
       return;
     }
     setDl4Preset(slot);
     if (slot === 'A') {
-      setDelay({
+      updateDelay({
         enabled: true,
         mode: 'vintage',
         time: 0.36,
@@ -578,7 +1003,7 @@ export default function App() {
         mix: 0.38,
       });
     } else if (slot === 'B') {
-      setDelay({
+      updateDelay({
         enabled: true,
         mode: 'pingpong',
         time: 0.25,
@@ -588,7 +1013,7 @@ export default function App() {
         mix: 0.45,
       });
     } else {
-      setDelay({
+      updateDelay({
         enabled: true,
         mode: 'lofi',
         time: 0.48,
@@ -614,14 +1039,14 @@ export default function App() {
       let total = 0;
       for (let i = 1; i < taps.length; i++) total += taps[i] - taps[i - 1];
       const sec = Math.min(1.5, Math.max(0.05, total / (taps.length - 1) / 1000));
-      setDelay((d) => ({ ...d, time: Number(sec.toFixed(2)) }));
+      updateDelay((d) => ({ ...d, time: Number(sec.toFixed(2)) }));
     }
   };
 
   const cycleReverbMode = () => {
     const modes: ReverbMode[] = ['hall', 'plate', 'spring', 'ambient', 'shimmer', 'mod'];
     const nextIdx = (modes.indexOf(reverb.mode) + 1) % modes.length;
-    setReverb((r) => ({ ...r, mode: modes[nextIdx] }));
+    updateReverb((r) => ({ ...r, mode: modes[nextIdx] }));
   };
 
   // Kaossilator Pro+ handlers
@@ -653,6 +1078,7 @@ export default function App() {
     kaossActivePosRef.current = pos;
     lightKaossPadCell(pos.x, pos.y);
     synthEngine.startKaoss(pos.x, pos.y, kaossProg);
+    sendSync({ type: 'kaoss-start', x: pos.x, y: pos.y, prog: kaossProg });
 
     if (kaossGateArp) {
       const stepMs = (60 / bpm / kaossGateSpeed) * 1000;
@@ -674,6 +1100,7 @@ export default function App() {
     kaossActivePosRef.current = pos;
     lightKaossPadCell(pos.x, pos.y);
     synthEngine.moveKaoss(pos.x, pos.y, kaossProg);
+    sendSync({ type: 'kaoss-move', x: pos.x, y: pos.y, prog: kaossProg });
   };
 
   const handleKaossUp = () => {
@@ -684,6 +1111,33 @@ export default function App() {
     kaossActivePosRef.current = null;
     setKaossPos(null);
     synthEngine.stopKaoss();
+    sendSync({ type: 'kaoss-stop' });
+  };
+
+  const handleMkpDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    synthEngine.ensureContext();
+    const pos = updateKaossFromPointer(e);
+    mkpActiveRef.current = true;
+    setMkpPos(pos);
+    synthEngine.setMiniKaoss(true, pos.x, pos.y, mkpFx, mkpMix, mkpOutput);
+    sendSync({ type: 'mini-kaoss', active: true, x: pos.x, y: pos.y, fx: mkpFx, mix: mkpMix, output: mkpOutput });
+  };
+
+  const handleMkpMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!mkpActiveRef.current) return;
+    const pos = updateKaossFromPointer(e);
+    setMkpPos(pos);
+    synthEngine.setMiniKaoss(true, pos.x, pos.y, mkpFx, mkpMix, mkpOutput);
+    sendSync({ type: 'mini-kaoss', active: true, x: pos.x, y: pos.y, fx: mkpFx, mix: mkpMix, output: mkpOutput });
+  };
+
+  const handleMkpUp = () => {
+    if (mkpHold) return;
+    mkpActiveRef.current = false;
+    setMkpPos(null);
+    synthEngine.setMiniKaoss(false, 0.5, 0.5, mkpFx, mkpMix, mkpOutput);
+    sendSync({ type: 'mini-kaoss', active: false, x: 0.5, y: 0.5, fx: mkpFx, mix: mkpMix, output: mkpOutput });
   };
 
   const activeKaossMem = KAOSS_MEM_PROGRAMS.find((m) => m.slot === kaossSlot) ?? KAOSS_MEM_PROGRAMS[0];
@@ -734,9 +1188,44 @@ export default function App() {
                   min={60}
                   max={200}
                   value={bpm}
-                  onChange={(e) => setBpm(Number(e.target.value))}
+                  onChange={(e) => {
+                    const nextBpm = Number(e.target.value);
+                    setBpm(nextBpm);
+                    sendSync({ type: 'bpm', bpm: nextBpm });
+                  }}
                 />
               </label>
+
+              {import.meta.hot && (
+                <button
+                  type="button"
+                  className={`btn btn-sync ${syncEnabled ? 'on' : ''}`}
+                  onClick={() => setSyncEnabled((s) => !s)}
+                  title="Sinkronkan kontrol antar perangkat (Laptop & iPhone) di Wi-Fi lokal"
+                >
+                  {syncEnabled ? '● SYNC ON' : '○ SYNC OFF'}
+                </button>
+              )}
+
+              <button
+                type="button"
+                className={`btn btn-audio ${audioMuted ? 'muted' : ''}`}
+                onClick={toggleAudioMute}
+                title="Matikan suara di perangkat ini (berguna jika iPhone hanya jadi controller)"
+              >
+                {audioMuted ? '🔇 MUTED' : '🔊 AUDIO'}
+              </button>
+
+              <span
+                className={`pad-badge ${gamepadConnected ? 'connected' : ''}`}
+                title={
+                  gamepadConnected
+                    ? `Controller terhubung: ${gamepadName}`
+                    : 'Tekan tombol apa saja di Rexus Daxa untuk menghubungkan'
+                }
+              >
+                🎮 {gamepadConnected ? `PAD ON${padLastBtn ? ` (${padLastBtn})` : ''}` : 'NO PAD'}
+              </span>
             </div>
           </header>
 
@@ -868,6 +1357,8 @@ export default function App() {
         </div>
       </DraggableWindow>
 
+      {/* Effects Pedals Row — Placed Below on Scroll */}
+      <div className="effects-row">
       {/* Line 6 DL4 MkII Window */}
       <DraggableWindow
         id="dl4"
@@ -887,7 +1378,7 @@ export default function App() {
             <select
               className="dl4-select"
               value={delay.mode}
-              onChange={(e) => setDelay((d) => ({ ...d, mode: e.target.value as Dl4Mode }))}
+              onChange={(e) => updateDelay((d) => ({ ...d, mode: e.target.value as Dl4Mode }))}
             >
               <option value="vintage">VINTAGE TAPE</option>
               <option value="analog">ANALOG BBD</option>
@@ -906,7 +1397,7 @@ export default function App() {
               step={0.01}
               value={delay.time}
               displayValue={`${Math.round(delay.time * 1000)}ms`}
-              onChange={(v) => setDelay((d) => ({ ...d, time: v }))}
+              onChange={(v) => updateDelay((d) => ({ ...d, time: v }))}
             />
             <RotaryKnob
               label="REPEATS"
@@ -915,7 +1406,7 @@ export default function App() {
               step={0.01}
               value={delay.feedback}
               displayValue={`${Math.round(delay.feedback * 100)}%`}
-              onChange={(v) => setDelay((d) => ({ ...d, feedback: v }))}
+              onChange={(v) => updateDelay((d) => ({ ...d, feedback: v }))}
             />
             <RotaryKnob
               label="TWEAK"
@@ -924,7 +1415,7 @@ export default function App() {
               step={0.01}
               value={delay.tweak}
               displayValue={`${Math.round(delay.tweak * 100)}%`}
-              onChange={(v) => setDelay((d) => ({ ...d, tweak: v }))}
+              onChange={(v) => updateDelay((d) => ({ ...d, tweak: v }))}
             />
             <RotaryKnob
               label="TWEEZ"
@@ -933,7 +1424,7 @@ export default function App() {
               step={0.01}
               value={delay.tweez}
               displayValue={`${Math.round(delay.tweez * 100)}%`}
-              onChange={(v) => setDelay((d) => ({ ...d, tweez: v }))}
+              onChange={(v) => updateDelay((d) => ({ ...d, tweez: v }))}
             />
             <RotaryKnob
               label="MIX"
@@ -942,7 +1433,7 @@ export default function App() {
               step={0.01}
               value={delay.mix}
               displayValue={`${Math.round(delay.mix * 100)}%`}
-              onChange={(v) => setDelay((d) => ({ ...d, mix: v }))}
+              onChange={(v) => updateDelay((d) => ({ ...d, mix: v }))}
             />
           </div>
 
@@ -983,7 +1474,7 @@ export default function App() {
             <select
               className="empress-select"
               value={reverb.mode}
-              onChange={(e) => setReverb((r) => ({ ...r, mode: e.target.value as ReverbMode }))}
+              onChange={(e) => updateReverb((r) => ({ ...r, mode: e.target.value as ReverbMode }))}
             >
               <option value="hall">HALL</option>
               <option value="plate">PLATE</option>
@@ -1002,7 +1493,7 @@ export default function App() {
               step={0.1}
               value={reverb.decay}
               displayValue={`${reverb.decay.toFixed(1)}s`}
-              onChange={(v) => setReverb((r) => ({ ...r, decay: v }))}
+              onChange={(v) => updateReverb((r) => ({ ...r, decay: v }))}
             />
             <RotaryKnob
               label="MIX"
@@ -1011,7 +1502,7 @@ export default function App() {
               step={0.01}
               value={reverb.mix}
               displayValue={`${Math.round(reverb.mix * 100)}%`}
-              onChange={(v) => setReverb((r) => ({ ...r, mix: v }))}
+              onChange={(v) => updateReverb((r) => ({ ...r, mix: v }))}
             />
             <RotaryKnob
               label="OUTPUT"
@@ -1020,7 +1511,7 @@ export default function App() {
               step={0.05}
               value={reverb.output}
               displayValue={`${Math.round(reverb.output * 100)}%`}
-              onChange={(v) => setReverb((r) => ({ ...r, output: v }))}
+              onChange={(v) => updateReverb((r) => ({ ...r, output: v }))}
             />
             <RotaryKnob
               label="LOW"
@@ -1029,7 +1520,7 @@ export default function App() {
               step={1}
               value={reverb.low}
               displayValue={`${reverb.low > 0 ? '+' : ''}${reverb.low}dB`}
-              onChange={(v) => setReverb((r) => ({ ...r, low: v }))}
+              onChange={(v) => updateReverb((r) => ({ ...r, low: v }))}
             />
             <RotaryKnob
               label="HIGH"
@@ -1038,7 +1529,7 @@ export default function App() {
               step={100}
               value={reverb.high}
               displayValue={`${(reverb.high / 1000).toFixed(1)}k`}
-              onChange={(v) => setReverb((r) => ({ ...r, high: v }))}
+              onChange={(v) => updateReverb((r) => ({ ...r, high: v }))}
             />
             <RotaryKnob
               label="THING 1"
@@ -1047,7 +1538,7 @@ export default function App() {
               step={0.01}
               value={reverb.thing1}
               displayValue={`${Math.round(reverb.thing1 * 100)}%`}
-              onChange={(v) => setReverb((r) => ({ ...r, thing1: v }))}
+              onChange={(v) => updateReverb((r) => ({ ...r, thing1: v }))}
             />
           </div>
 
@@ -1060,7 +1551,7 @@ export default function App() {
               className={`dl4-sw ${reverb.freeze ? 'active-freeze' : ''}`}
               onClick={() => {
                 synthEngine.ensureContext();
-                setReverb((r) => ({ ...r, enabled: true, freeze: !r.freeze }));
+                updateReverb((r) => ({ ...r, enabled: true, freeze: !r.freeze }));
               }}
             >
               HOLD
@@ -1070,7 +1561,7 @@ export default function App() {
               className={`dl4-sw ${reverb.enabled ? 'active-blue-sw' : ''}`}
               onClick={() => {
                 synthEngine.ensureContext();
-                setReverb((r) => ({ ...r, enabled: !r.enabled }));
+                updateReverb((r) => ({ ...r, enabled: !r.enabled }));
               }}
             >
               {reverb.enabled ? 'ON' : 'BYP'}
@@ -1120,6 +1611,7 @@ export default function App() {
                 onChange={(v) => {
                   setKaossOutput(v);
                   synthEngine.setKaossOutput(v);
+                  sendSync({ type: 'kaoss-output', output: v });
                 }}
               />
 
@@ -1132,7 +1624,11 @@ export default function App() {
                   max={8}
                   step={1}
                   value={kaossGateSpeed}
-                  onChange={(e) => setKaossGateSpeed(Number(e.target.value))}
+                  onChange={(e) => {
+                    const next = Number(e.target.value);
+                    setKaossGateSpeed(next);
+                    sendSync({ type: 'kaoss-speed', speed: next });
+                  }}
                   aria-label="Gate Arp Time/Speed"
                 />
               </div>
@@ -1140,7 +1636,13 @@ export default function App() {
               <button
                 type="button"
                 className={`kp-btn kp-gate ${kaossGateArp ? 'lit-white' : ''}`}
-                onClick={() => setKaossGateArp((g) => !g)}
+                onClick={() =>
+                  setKaossGateArp((g) => {
+                    const next = !g;
+                    sendSync({ type: 'kaoss-gate', enabled: next });
+                    return next;
+                  })
+                }
               >
                 GATE ARP
               </button>
@@ -1216,6 +1718,7 @@ export default function App() {
                           onClick={() => {
                             setKaossSlot(item.slot);
                             setKaossProg(item.prog);
+                            sendSync({ type: 'kaoss-prog', slot: item.slot, prog: item.prog });
                           }}
                         >
                           {item.slot}
@@ -1332,6 +1835,157 @@ export default function App() {
           </div>
         </div>
       </DraggableWindow>
+
+      {/* KORG MINI KAOSS PAD Window (LFO Filter Equalizer / TE Vibe, Left Analog Stick FX) */}
+      <DraggableWindow
+        id="minikp"
+        title="KORG MINI KP • LFO FILTER"
+        defaultPos={{ x: 560, y: 740 }}
+        zIndex={getZ('minikp')}
+        onFocus={bringToFront}
+      >
+        <div className="mkp-chassis">
+          <div className="mkp-header">
+            <div className="mkp-brand-wrap">
+              <span className="mkp-brand">KORG</span>
+              <span className="mkp-model">LFO FILTER</span>
+            </div>
+            <span className="mkp-lcd">
+              {mkpFx.toUpperCase()} {mkpPos ? `${(0.3 * Math.pow(46, mkpPos.x)).toFixed(1)}Hz` : '---'}
+            </span>
+          </div>
+
+          <div
+            className={`mkp-pad ${mkpPos ? 'active' : ''}`}
+            onPointerDown={handleMkpDown}
+            onPointerMove={handleMkpMove}
+            onPointerUp={handleMkpUp}
+            onPointerCancel={handleMkpUp}
+          >
+            <div className="mkp-eq-bars" aria-hidden="true">
+              {Array.from({ length: 12 }, (_, i) => {
+                const bandPos = i / 11;
+                let heightPct = 18;
+                if (mkpPos) {
+                  const cutoff = mkpPos.x;
+                  const res = mkpPos.y;
+                  const dist = Math.abs(bandPos - cutoff);
+                  const resPeak = Math.exp(-(dist * dist) / 0.018) * (res * 58);
+
+                  if (mkpFx === 'lpf') {
+                    const pass = bandPos <= cutoff ? 62 : Math.max(10, 62 - (bandPos - cutoff) * 165);
+                    heightPct = Math.min(96, pass + resPeak);
+                  } else if (mkpFx === 'hpf') {
+                    const pass = bandPos >= cutoff ? 62 : Math.max(10, 62 - (cutoff - bandPos) * 165);
+                    heightPct = Math.min(96, pass + resPeak);
+                  } else {
+                    const pass = Math.max(10, 74 - dist * 160);
+                    heightPct = Math.min(96, pass + resPeak);
+                  }
+                }
+                const isPeakBand = mkpPos ? Math.abs(bandPos - mkpPos.x) < 0.09 : false;
+                return (
+                  <div key={i} className="mkp-eq-col">
+                    <div
+                      className={`mkp-eq-bar ${mkpPos ? 'lit' : ''} ${isPeakBand ? 'peak' : ''}`}
+                      style={{ height: `${Math.round(heightPct)}%` }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mkp-eq-scale">
+              <span>0.3Hz</span>
+              <span>1.5Hz</span>
+              <span>LFO</span>
+              <span>6Hz</span>
+              <span>14Hz</span>
+            </div>
+            {mkpPos && (
+              <span
+                className="mkp-cursor"
+                style={{
+                  left: `${mkpPos.x * 100}%`,
+                  bottom: `${mkpPos.y * 100}%`,
+                }}
+              />
+            )}
+          </div>
+
+          <div className="mkp-fx-row">
+            {(['lpf', 'hpf', 'bpf'] as const).map((fx) => (
+              <button
+                key={fx}
+                type="button"
+                className={`mkp-btn ${mkpFx === fx ? 'active' : ''}`}
+                onClick={() => {
+                  setMkpFx(fx);
+                  if (mkpPos) {
+                    synthEngine.setMiniKaoss(true, mkpPos.x, mkpPos.y, fx, mkpMix, mkpOutput);
+                    sendSync({ type: 'mini-kaoss', active: true, x: mkpPos.x, y: mkpPos.y, fx, mix: mkpMix, output: mkpOutput });
+                  }
+                }}
+              >
+                {fx.toUpperCase()}
+              </button>
+            ))}
+            <button
+              type="button"
+              className={`mkp-btn hold ${mkpHold ? 'active' : ''}`}
+              onClick={() => {
+                setMkpHold((h) => {
+                  const next = !h;
+                  if (!next) {
+                    mkpActiveRef.current = false;
+                    setMkpPos(null);
+                    synthEngine.setMiniKaoss(false, 0.5, 0.5, mkpFx, mkpMix, mkpOutput);
+                    sendSync({ type: 'mini-kaoss', active: false, x: 0.5, y: 0.5, fx: mkpFx, mix: mkpMix, output: mkpOutput });
+                  }
+                  return next;
+                });
+              }}
+            >
+              HOLD
+            </button>
+          </div>
+
+          <div className="mkp-knobs-row">
+            <RotaryKnob
+              label="MIX"
+              variant="silver"
+              min={0}
+              max={1}
+              step={0.01}
+              value={mkpMix}
+              displayValue={`${Math.round(mkpMix * 100)}%`}
+              onChange={(v) => {
+                setMkpMix(v);
+                if (mkpPos) {
+                  synthEngine.setMiniKaoss(true, mkpPos.x, mkpPos.y, mkpFx, v, mkpOutput);
+                  sendSync({ type: 'mini-kaoss', active: true, x: mkpPos.x, y: mkpPos.y, fx: mkpFx, mix: v, output: mkpOutput });
+                }
+              }}
+            />
+            <RotaryKnob
+              label="OUTPUT"
+              variant="silver"
+              min={0.2}
+              max={1.5}
+              step={0.05}
+              value={mkpOutput}
+              displayValue={`${Math.round(mkpOutput * 100)}%`}
+              onChange={(v) => {
+                setMkpOutput(v);
+                if (mkpPos) {
+                  synthEngine.setMiniKaoss(true, mkpPos.x, mkpPos.y, mkpFx, mkpMix, v);
+                  sendSync({ type: 'mini-kaoss', active: true, x: mkpPos.x, y: mkpPos.y, fx: mkpFx, mix: mkpMix, output: v });
+                }
+              }}
+            />
+          </div>
+        </div>
+      </DraggableWindow>
+      </div>
     </div>
   );
 }

@@ -17,6 +17,8 @@ export type Dl4Mode = 'vintage' | 'analog' | 'digital' | 'mod' | 'pingpong' | 'l
 
 export type KaossProgram = 'lead' | 'acid' | 'pad' | 'pluck';
 
+export type MiniKaossFx = 'lpf' | 'hpf' | 'bpf';
+
 export interface DelayParams {
   enabled: boolean;
   mode: Dl4Mode;
@@ -55,6 +57,7 @@ export function rowToFrequency(row: number): number {
 export class SynthEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private masterMuted = false;
   private compressor: DynamicsCompressorNode | null = null;
 
   // Line 6 DL4 MkII Delay nodes
@@ -77,6 +80,14 @@ export class SynthEngine {
   private reverbWet: GainNode | null = null;
   private reverbDry: GainNode | null = null;
   private reverbOutput: GainNode | null = null;
+
+  // Korg Mini Kaoss Pad LFO Filter FX nodes
+  private mkpFilter: BiquadFilterNode | null = null;
+  private mkpLfo: OscillatorNode | null = null;
+  private mkpLfoGain: GainNode | null = null;
+  private mkpDry: GainNode | null = null;
+  private mkpWet: GainNode | null = null;
+  private mkpOutput: GainNode | null = null;
 
   // Korg Kaossilator live X-Y synth nodes
   private kaossOsc: OscillatorNode | null = null;
@@ -118,7 +129,7 @@ export class SynthEngine {
       this.compressor.connect(this.ctx.destination);
 
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.setValueAtTime(0.65, this.ctx.currentTime);
+      this.masterGain.gain.setValueAtTime(this.masterMuted ? 0 : 0.65, this.ctx.currentTime);
 
       // --- Setup DL4 MkII Delay ---
       this.delayDry = this.ctx.createGain();
@@ -188,7 +199,36 @@ export class SynthEngine {
       this.reverbHighFilter.connect(this.reverbWet);
       this.reverbWet.connect(this.reverbOutput);
 
-      this.reverbOutput.connect(this.compressor);
+      // --- Setup Korg Mini Kaoss Pad LFO Filter ---
+      this.mkpDry = this.ctx.createGain();
+      this.mkpWet = this.ctx.createGain();
+      this.mkpOutput = this.ctx.createGain();
+      this.mkpFilter = this.ctx.createBiquadFilter();
+      this.mkpFilter.type = 'lowpass';
+      this.mkpFilter.frequency.setValueAtTime(1400, this.ctx.currentTime);
+      this.mkpFilter.Q.setValueAtTime(2.5, this.ctx.currentTime);
+
+      this.mkpLfo = this.ctx.createOscillator();
+      this.mkpLfo.type = 'sine';
+      this.mkpLfo.frequency.setValueAtTime(2.5, this.ctx.currentTime);
+      this.mkpLfoGain = this.ctx.createGain();
+      this.mkpLfoGain.gain.setValueAtTime(0, this.ctx.currentTime);
+      this.mkpLfo.connect(this.mkpLfoGain);
+      this.mkpLfoGain.connect(this.mkpFilter.frequency);
+      this.mkpLfo.start();
+
+      this.mkpDry.gain.setValueAtTime(1, this.ctx.currentTime);
+      this.mkpWet.gain.setValueAtTime(0, this.ctx.currentTime);
+      this.mkpOutput.gain.setValueAtTime(1, this.ctx.currentTime);
+
+      this.reverbOutput.connect(this.mkpDry);
+      this.mkpDry.connect(this.mkpOutput);
+
+      this.reverbOutput.connect(this.mkpFilter);
+      this.mkpFilter.connect(this.mkpWet);
+      this.mkpWet.connect(this.mkpOutput);
+
+      this.mkpOutput.connect(this.compressor);
 
       this.applyDelayParams();
       this.applyReverbParams();
@@ -345,6 +385,55 @@ export class SynthEngine {
     this.reverbOutput.gain.setTargetAtTime(enabled ? output : 1, t, 0.02);
   }
 
+  public setMiniKaoss(
+    active: boolean,
+    x: number,
+    y: number,
+    fx: MiniKaossFx,
+    mix = 0.85,
+    output = 1.0
+  ): void {
+    if (
+      !this.ctx ||
+      !this.mkpFilter ||
+      !this.mkpLfo ||
+      !this.mkpLfoGain ||
+      !this.mkpDry ||
+      !this.mkpWet ||
+      !this.mkpOutput
+    ) {
+      return;
+    }
+    const t = this.ctx.currentTime;
+    const cx = Math.min(1, Math.max(0, x));
+    const cy = Math.min(1, Math.max(0, y));
+
+    if (!active) {
+      this.mkpLfoGain.gain.setTargetAtTime(0, t, 0.025);
+      this.mkpWet.gain.setTargetAtTime(0, t, 0.025);
+      this.mkpDry.gain.setTargetAtTime(1, t, 0.025);
+      this.mkpOutput.gain.setTargetAtTime(1, t, 0.025);
+      return;
+    }
+
+    this.mkpFilter.type = fx === 'hpf' ? 'highpass' : fx === 'bpf' ? 'bandpass' : 'lowpass';
+
+    // X controls LFO rate (0.3 Hz to 14 Hz), Y controls LFO depth + filter resonance
+    const lfoRate = 0.3 * Math.pow(46, cx);
+    const baseFreq = fx === 'hpf' ? 950 : fx === 'bpf' ? 1200 : 1800;
+    const lfoDepth = 150 + cy * 1650;
+    const q = 1.2 + cy * 9.5;
+
+    this.mkpFilter.frequency.setTargetAtTime(baseFreq, t, 0.02);
+    this.mkpFilter.Q.setTargetAtTime(q, t, 0.02);
+    this.mkpLfo.frequency.setTargetAtTime(lfoRate, t, 0.02);
+    this.mkpLfoGain.gain.setTargetAtTime(lfoDepth, t, 0.02);
+
+    this.mkpWet.gain.setTargetAtTime(mix, t, 0.02);
+    this.mkpDry.gain.setTargetAtTime(1 - mix * 0.9, t, 0.02);
+    this.mkpOutput.gain.setTargetAtTime(output, t, 0.02);
+  }
+
   public startKaoss(x: number, y: number, program: KaossProgram): void {
     const ctx = this.ensureContext();
     if (!this.masterGain) return;
@@ -424,6 +513,13 @@ export class SynthEngine {
     this.kaossOsc = null;
     this.kaossFilter = null;
     this.kaossGain = null;
+  }
+
+  public setMasterMuted(muted: boolean): void {
+    this.masterMuted = muted;
+    if (this.ctx && this.masterGain) {
+      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.65, this.ctx.currentTime, 0.015);
+    }
   }
 
   public getCurrentTime(): number {

@@ -16,13 +16,23 @@ body {
   user-select: none;
 }
 
-/* Free-form draggable desk canvas */
+#root {
+  width: 100%;
+  min-height: 100vh;
+}
+
+/* Free-form draggable desk canvas (Desktop default) */
 .desk-canvas {
   position: relative;
   width: 100vw;
   min-height: 100vh;
   overflow: auto;
   background: #ffffff;
+}
+
+/* Transparent on desktop so pedals remain free-floating draggable windows */
+.effects-row {
+  display: contents;
 }
 
 .draggable-window {
@@ -180,6 +190,36 @@ body {
 .btn-danger:hover {
   background: #7f1d1d;
   border-color: #dc2626;
+}
+
+.btn-sync.on {
+  background: #16a34a;
+  border-color: #15803d;
+  color: #ffffff;
+}
+
+.btn-audio.muted {
+  background: #dc2626;
+  border-color: #991b1b;
+  color: #ffffff;
+}
+
+.pad-badge {
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #e5e7eb;
+  color: #6b7280;
+  border: 1px solid #9ca3af;
+}
+
+.pad-badge.connected {
+  background: #18181b;
+  color: #4ade80;
+  border-color: #16a34a;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.35);
 }
 
 .control-item {
@@ -456,7 +496,8 @@ body {
 
 .led-grid {
   display: grid;
-  grid-template-columns: repeat(16, 1fr);
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  grid-template-rows: repeat(16, minmax(0, 1fr));
   gap: 6px;
   width: 100%;
   aspect-ratio: 1 / 1;
@@ -464,10 +505,19 @@ body {
 
 .led-cell {
   position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 1 / 1;
   background: #94a3b8;
   border: none;
   border-radius: 50%;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
   will-change: transform, opacity;
   transition: transform 0.08s ease, opacity 0.1s ease, background-color 0.1s ease;
 }
@@ -1382,4 +1432,545 @@ kbd {
   font-family: ui-monospace, 'Consolas', monospace;
   font-size: 0.46rem;
   color: #71717a;
+}
+
+/* =========================================
+   KORG MINI KAOSS PAD (Equalizer / Teenage Engineering Vibe)
+   ========================================= */
+.mkp-chassis {
+  width: 260px;
+  background: linear-gradient(180deg, #eae9e5 0%, #dcdbd6 65%, #d2d1cc 100%);
+  border: 1.5px solid #b5b4ae;
+  border-radius: 0 0 12px 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: #1f2023;
+  box-shadow:
+    0 14px 30px rgba(0, 0, 0, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.mkp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: ui-monospace, 'Consolas', monospace;
+  border-bottom: 1px solid #c9c8c2;
+  padding-bottom: 6px;
+}
+
+.mkp-brand-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.mkp-brand {
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  color: #18181b;
+}
+
+.mkp-model {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #52525b;
+  letter-spacing: 0.5px;
+}
+
+.mkp-lcd {
+  background: #0d0e10;
+  color: #ffffff;
+  border: 1.5px solid #27272a;
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+}
+
+/* OLED Equalizer Touchpad */
+.mkp-pad {
+  position: relative;
+  width: 100%;
+  height: 155px;
+  background: #0d0e10;
+  border: 2px solid #b5b4ae;
+  border-radius: 8px;
+  padding: 10px 8px 18px;
+  cursor: crosshair;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.85);
+}
+
+.mkp-pad.active {
+  border-color: #ff4d00;
+  box-shadow: inset 0 0 18px rgba(255, 77, 0, 0.22);
+}
+
+.mkp-eq-bars {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 4px;
+  align-items: end;
+  pointer-events: none;
+}
+
+.mkp-eq-col {
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.mkp-eq-bar {
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+  background: #334155;
+  transition: height 0.06s ease-out, background-color 0.08s ease;
+}
+
+.mkp-eq-bar.lit {
+  background: linear-gradient(180deg, #ff4d00 0%, #d97706 45%, #38bdf8 100%);
+  box-shadow: 0 0 8px rgba(255, 77, 0, 0.45);
+}
+
+.mkp-eq-bar.lit.peak {
+  background: linear-gradient(180deg, #ffffff 0%, #ff4d00 40%, #d97706 100%);
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.7);
+}
+
+.mkp-eq-scale {
+  position: absolute;
+  bottom: 3px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  justify-content: space-between;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.48rem;
+  color: #71717a;
+  pointer-events: none;
+}
+
+.mkp-cursor {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: rgba(255, 77, 0, 0.9);
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 12px rgba(255, 77, 0, 0.9);
+  transform: translate(-50%, 50%);
+  pointer-events: none;
+}
+
+.mkp-fx-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+/* Tactile OP-1 field keycaps */
+.mkp-btn {
+  padding: 6px 4px;
+  border-radius: 6px;
+  border: 1px solid #b9b8b2;
+  background: linear-gradient(180deg, #faf9f5 0%, #ecebe6 100%);
+  color: #27272a;
+  font-family: ui-monospace, 'Consolas', monospace;
+  font-size: 0.62rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 1px 0 #ffffff inset, 0 1px 2px rgba(0, 0, 0, 0.08);
+  transition: transform 0.08s ease, background-color 0.1s ease;
+}
+
+.mkp-btn:hover {
+  background: #ffffff;
+}
+
+.mkp-btn:active {
+  transform: translateY(1px);
+}
+
+.mkp-btn.active {
+  background: #ff4d00;
+  border-color: #cc3d00;
+  color: #ffffff;
+  box-shadow: 0 0 8px rgba(255, 77, 0, 0.45);
+}
+
+.mkp-btn.hold.active {
+  background: #1e293b;
+  border-color: #0f172a;
+  color: #ffffff;
+}
+
+.mkp-knobs-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  justify-items: center;
+  padding-top: 6px;
+  border-top: 1px solid #c9c8c2;
+}
+
+.mkp-knobs-row .knob-label {
+  color: #3f3f46;
+}
+
+.mkp-knobs-row .knob-val {
+  color: #ff4d00;
+  font-weight: 700;
+}
+
+/* =========================================
+   iPad / Tablet Flexible Grid Layout
+   (Portrait 768-834px & Landscape 1024-1366px)
+   ========================================= */
+@media (min-width: 700px) and (max-width: 1366px) {
+  body {
+    display: block;
+    padding: 0;
+  }
+
+  .desk-canvas {
+    width: 100%;
+    min-height: 100vh;
+    padding:
+      max(14px, env(safe-area-inset-top))
+      max(16px, env(safe-area-inset-right))
+      max(28px, env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    overflow-x: hidden;
+  }
+
+  .effects-row {
+    width: 100%;
+    max-width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+
+  .draggable-window {
+    position: static !important;
+    transform: none !important;
+    width: 100% !important;
+    z-index: 1 !important;
+    pointer-events: auto !important;
+  }
+
+  .draggable-window[data-window='tenori'],
+  .draggable-window[data-window='kaoss'] {
+    grid-column: 1 / -1;
+  }
+
+  .window-drag-bar {
+    cursor: default;
+  }
+
+  .window-grip {
+    display: none;
+  }
+
+  .app-wrapper {
+    width: 100%;
+    max-width: 100%;
+    padding: 12px;
+    border-radius: 0 0 14px 14px;
+  }
+
+  .main-workspace {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .tenori-board {
+    order: -1;
+    width: 100%;
+    min-width: 0;
+    padding: 10px;
+  }
+
+  .led-grid {
+    gap: 4px;
+    width: 100%;
+    max-width: 620px;
+    margin: 0 auto;
+  }
+
+  .side-panel {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding: 10px;
+    align-items: center;
+  }
+
+  .platter-section {
+    align-items: center;
+  }
+
+  .platter-housing {
+    width: 128px;
+    height: 128px;
+  }
+
+  .platter-hub {
+    width: 34px;
+    height: 34px;
+  }
+
+  .pedal-dl4,
+  .pedal-empress,
+  .kp-chassis,
+  .mkp-chassis {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    border-radius: 0 0 12px 12px;
+  }
+
+  .pedal-dl4 .pedal-knobs-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .kp-jacks {
+    display: none;
+  }
+
+  .kp-body {
+    grid-template-columns: 76px minmax(0, 1fr) 76px;
+    gap: 10px;
+  }
+
+  .kp-pad-frame {
+    height: 210px;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: none;
+  }
+}
+
+/* =========================================
+   iPhone / Mobile Adaptable Layout
+   ========================================= */
+@media (max-width: 699px) {
+  body {
+    display: block;
+    padding: 0;
+  }
+
+  .desk-canvas {
+    width: 100%;
+    min-height: 100vh;
+    padding:
+      max(10px, env(safe-area-inset-top))
+      max(10px, env(safe-area-inset-right))
+      max(20px, env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow-x: hidden;
+  }
+
+  .draggable-window {
+    position: static !important;
+    transform: none !important;
+    width: 100% !important;
+    z-index: auto !important;
+  }
+
+  .window-drag-bar {
+    cursor: default;
+    padding: 5px 10px;
+  }
+
+  .window-grip {
+    display: none;
+  }
+
+  /* Tenori-II full width & touch-friendly */
+  .app-wrapper {
+    width: 100%;
+    padding: 8px;
+    border-radius: 0 0 12px 12px;
+    gap: 8px;
+  }
+
+  .controls-bar {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .controls-group {
+    width: 100%;
+    gap: 6px;
+  }
+
+  .btn {
+    padding: 7px 10px;
+    font-size: 0.72rem;
+  }
+
+  .control-item {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .control-item input[type='range'] {
+    flex: 1;
+    max-width: none;
+  }
+
+  .main-workspace {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .tenori-board {
+    order: -1;
+    padding: 6px;
+  }
+
+  .led-grid {
+    gap: 2px;
+  }
+
+  .side-panel {
+    padding: 10px;
+    gap: 12px;
+  }
+
+  .platter-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .platter-housing {
+    width: 132px;
+    height: 132px;
+    padding: 4px;
+  }
+
+  .platter-hub {
+    width: 34px;
+    height: 34px;
+  }
+
+  .footer-hint {
+    font-size: 0.66rem;
+  }
+
+  /* Pedals full width on iPhone */
+  .pedal-dl4,
+  .pedal-empress,
+  .kp-chassis,
+  .mkp-chassis {
+    width: 100%;
+    max-width: 100%;
+    border-radius: 0 0 12px 12px;
+  }
+
+  .pedal-dl4 .pedal-knobs-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px 6px;
+  }
+
+  /* Kaossilator Pro+ responsive layout */
+  .kp-chassis {
+    padding: 10px 8px 8px;
+  }
+
+  .kp-jacks {
+    display: none;
+  }
+
+  .kp-body {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .kp-col {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-around;
+    padding-top: 4px;
+    gap: 8px;
+  }
+
+  .kp-fader-wrap {
+    flex-direction: row;
+    margin-top: 0;
+    padding: 6px 10px;
+  }
+
+  .kp-fader {
+    writing-mode: horizontal-tb;
+    direction: ltr;
+    width: 96px;
+    height: 20px;
+  }
+
+  .kp-gate {
+    width: auto;
+    padding: 8px 14px;
+  }
+
+  .kp-right-btns {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 0;
+  }
+
+  .kp-right-btns .kp-btn {
+    width: auto;
+    min-width: 58px;
+    padding: 8px 8px;
+  }
+
+  .kp-btn-wrap .kp-micro-label {
+    display: none;
+  }
+
+  .kp-pad-frame {
+    height: 220px;
+  }
+
+  .kp-mem-sub {
+    display: none;
+  }
+
+  .kp-mem-btn {
+    height: 26px;
+    font-size: 0.65rem;
+  }
+
+  .kp-bank-btn {
+    height: 30px;
+  }
 }
