@@ -1671,9 +1671,16 @@ export default function App() {
             {roomRole === 'none' ? (
               <>
                 <span className="room-title">🌐 ONLINE SYNC</span>
-                <button type="button" className="btn btn-room" onClick={hostOnlineRoom}>
-                  HOST ROOM
-                </button>
+                <div className="panic-host-wrap">
+                  <button
+                    type="button"
+                    className="btn-panic-host"
+                    onClick={hostOnlineRoom}
+                    title="Host Room (Core Laptop)"
+                    aria-label="Host Room"
+                  />
+                  <span className="panic-label">host room</span>
+                </div>
                 <div className="room-join-group">
                   <input
                     type="text"
