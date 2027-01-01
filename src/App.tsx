@@ -2210,90 +2210,125 @@ export default function App() {
         onMove={scheduleCableUpdate}
         registerRef={registerWindowRef}
       >
-        <div className={`pedal pedal-dl4 ${delay.enabled ? 'on' : ''}`}>
-          <div className="pedal-header">
-            <span className="pedal-brand">LINE 6</span>
-            <span className="pedal-model">DL4 MkII</span>
-            <span className={`pedal-led ${delay.enabled ? 'active-green' : ''}`} />
+        <div className={`dl4-mk2-chassis ${delay.enabled ? 'on' : ''}`}>
+          {/* Top Metallic Green Ledge */}
+          <div className="dl4-mk2-top">
+            <span className="dl4-mk2-line6">LINE 6</span>
+            <span className="dl4-mk2-title">DL4 MkII</span>
           </div>
 
-          <div className="dl4-mode-bar">
-            <select
-              className="dl4-select"
-              value={delay.mode}
-              onChange={(e) => updateDelay((d) => ({ ...d, mode: e.target.value as Dl4Mode }))}
-            >
-              <option value="vintage">VINTAGE TAPE</option>
-              <option value="analog">ANALOG BBD</option>
-              <option value="digital">DIGITAL</option>
-              <option value="mod">MODULATED</option>
-              <option value="pingpong">PING PONG</option>
-              <option value="lofi">LO-FI</option>
-            </select>
+          {/* Recessed Glossy Black Control Strip */}
+          <div className="dl4-mk2-strip">
+            {/* Left Model Selector Knob */}
+            <div className="dl4-mk2-selector-col">
+              <div className="dl4-mk2-selector-ring">
+                <button
+                  type="button"
+                  className="dl4-mk2-selector-knob"
+                  onClick={() => {
+                    const modes: Dl4Mode[] = ['vintage', 'analog', 'digital', 'mod', 'pingpong', 'lofi'];
+                    const next = modes[(modes.indexOf(delay.mode) + 1) % modes.length];
+                    updateDelay((d) => ({ ...d, mode: next }));
+                  }}
+                  title={`Klik untuk ganti mode delay (${delay.mode.toUpperCase()})`}
+                >
+                  <span
+                    className="dl4-mk2-selector-bar"
+                    style={{
+                      transform: `rotate(${-120 + ['vintage', 'analog', 'digital', 'mod', 'pingpong', 'lofi'].indexOf(delay.mode) * 48}deg)`,
+                    }}
+                  />
+                </button>
+              </div>
+              <span className="dl4-mk2-mode-caption">{delay.mode.toUpperCase()}</span>
+            </div>
+
+            {/* 5 Parameter Knobs with Green Bezel Rings */}
+            <div className="dl4-mk2-knobs">
+              <RotaryKnob
+                label="TIME/SUBDIV"
+                min={0.05}
+                max={1.5}
+                step={0.01}
+                value={delay.time}
+                displayValue={`${Math.round(delay.time * 1000)}ms`}
+                onChange={(v) => updateDelay((d) => ({ ...d, time: v }))}
+              />
+              <RotaryKnob
+                label="REPEATS"
+                min={0}
+                max={0.9}
+                step={0.01}
+                value={delay.feedback}
+                displayValue={`${Math.round(delay.feedback * 100)}%`}
+                onChange={(v) => updateDelay((d) => ({ ...d, feedback: v }))}
+              />
+              <RotaryKnob
+                label="TWEAK"
+                min={0}
+                max={1}
+                step={0.01}
+                value={delay.tweak}
+                displayValue={`${Math.round(delay.tweak * 100)}%`}
+                onChange={(v) => updateDelay((d) => ({ ...d, tweak: v }))}
+              />
+              <RotaryKnob
+                label="TWEEZ"
+                min={0}
+                max={1}
+                step={0.01}
+                value={delay.tweez}
+                displayValue={`${Math.round(delay.tweez * 100)}%`}
+                onChange={(v) => updateDelay((d) => ({ ...d, tweez: v }))}
+              />
+              <RotaryKnob
+                label="MIX"
+                min={0}
+                max={1}
+                step={0.01}
+                value={delay.mix}
+                displayValue={`${Math.round(delay.mix * 100)}%`}
+                onChange={(v) => updateDelay((d) => ({ ...d, mix: v }))}
+              />
+            </div>
           </div>
 
-          <div className="pedal-knobs-grid">
-            <RotaryKnob
-              label="TIME"
-              min={0.05}
-              max={1.5}
-              step={0.01}
-              value={delay.time}
-              displayValue={`${Math.round(delay.time * 1000)}ms`}
-              onChange={(v) => updateDelay((d) => ({ ...d, time: v }))}
-            />
-            <RotaryKnob
-              label="REPEATS"
-              min={0}
-              max={0.9}
-              step={0.01}
-              value={delay.feedback}
-              displayValue={`${Math.round(delay.feedback * 100)}%`}
-              onChange={(v) => updateDelay((d) => ({ ...d, feedback: v }))}
-            />
-            <RotaryKnob
-              label="TWEAK"
-              min={0}
-              max={1}
-              step={0.01}
-              value={delay.tweak}
-              displayValue={`${Math.round(delay.tweak * 100)}%`}
-              onChange={(v) => updateDelay((d) => ({ ...d, tweak: v }))}
-            />
-            <RotaryKnob
-              label="TWEEZ"
-              min={0}
-              max={1}
-              step={0.01}
-              value={delay.tweez}
-              displayValue={`${Math.round(delay.tweez * 100)}%`}
-              onChange={(v) => updateDelay((d) => ({ ...d, tweez: v }))}
-            />
-            <RotaryKnob
-              label="MIX"
-              min={0}
-              max={1}
-              step={0.01}
-              value={delay.mix}
-              displayValue={`${Math.round(delay.mix * 100)}%`}
-              onChange={(v) => updateDelay((d) => ({ ...d, mix: v }))}
-            />
-          </div>
+          {/* Bottom Sloped Metallic Green Deck with 4 Halo Footswitches */}
+          <div className="dl4-mk2-deck">
+            {([
+              { slot: 'A' as const, sub: '● / DUB' },
+              { slot: 'B' as const, sub: '▶ / ■' },
+              { slot: 'C' as const, sub: '▶ ONCE' },
+            ]).map(({ slot, sub }) => {
+              const isActive = delay.enabled && dl4Preset === slot;
+              return (
+                <div key={slot} className="dl4-mk2-sw-col">
+                  <span className="dl4-mk2-sw-label">{slot}</span>
+                  <button
+                    type="button"
+                    className={`dl4-mk2-halo-btn ${isActive ? 'lit-green' : ''}`}
+                    onClick={() => handleDl4Preset(slot)}
+                    aria-label={`DL4 Preset ${slot}`}
+                  >
+                    <span className="dl4-mk2-chrome-cap" />
+                  </button>
+                  <span className="dl4-mk2-sw-sub">{sub}</span>
+                </div>
+              );
+            })}
 
-          <div className="dl4-switches">
-            {(['A', 'B', 'C'] as const).map((slot) => (
+            <div className="dl4-mk2-sw-col">
+              <span className="dl4-mk2-sw-label">TAP</span>
               <button
-                key={slot}
                 type="button"
-                className={`te-sq-sw ${delay.enabled && dl4Preset === slot ? 'active' : ''}`}
-                onClick={() => handleDl4Preset(slot)}
+                className="dl4-mk2-halo-btn lit-red"
+                onClick={handleDl4Tap}
+                aria-label="DL4 Tap Tempo"
               >
-                {slot}
+                <span className="dl4-mk2-chrome-cap" />
               </button>
-            ))}
-            <button type="button" className="te-round-sw tap" onClick={handleDl4Tap}>
-              TAP
-            </button>
+              <span className="dl4-mk2-sw-sub">½ / ←</span>
+            </div>
           </div>
         </div>
       </DraggableWindow>

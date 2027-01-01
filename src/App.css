@@ -964,21 +964,218 @@ kbd {
     inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
-.pedal-dl4 {
+/* =========================================
+   LINE 6 DL4 MkII (Photo-Accurate Enclosure)
+   ========================================= */
+.dl4-mk2-chassis {
   width: 360px;
-  background: linear-gradient(180deg, #5c9e47 0%, #488236 100%);
-  border: 2px solid #2e5921;
-  border-radius: 14px;
-  color: #f9fafb;
-  padding: 12px 14px;
+  border-radius: 0 0 12px 12px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #6dc07f 0%, #4b9c5c 45%, #3d844b 100%);
+  border: 1.5px solid #2d6639;
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  color: #111827;
 }
 
-.pedal-dl4 .pedal-knobs-grid {
-  grid-template-columns: repeat(5, 1fr);
+.dl4-mk2-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px 10px;
+  background: linear-gradient(180deg, #7ed090 0%, #58ad6a 70%, #459255 100%);
+  border-bottom: 1px solid #265931;
+}
+
+.dl4-mk2-line6 {
+  font-size: 0.72rem;
+  letter-spacing: 1.2px;
+  color: #111827;
+  border: 1.5px solid #111827;
+  border-radius: 4px;
+  padding: 1px 6px;
+  line-height: 1.1;
+}
+
+.dl4-mk2-title {
+  font-size: 1.05rem;
+  letter-spacing: 1px;
+  color: #111827;
+}
+
+.dl4-mk2-strip {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(180deg, #0b0c0e 0%, #17191c 50%, #090a0c 100%);
+  padding: 10px 8px 8px;
+  border-top: 2px solid #1f4d28;
+  border-bottom: 2px solid #2b6b38;
+  color: #f4f4f5;
+}
+
+.dl4-mk2-selector-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.dl4-mk2-selector-ring {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #0d0e10 55%, #3d844b 100%);
+  border: 2px dashed rgba(134, 239, 172, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dl4-mk2-selector-knob {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid #3d844b;
+  background: radial-gradient(circle at 35% 30%, #3f3f46 0%, #111214 75%);
+  position: relative;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
+.dl4-mk2-selector-bar {
+  position: absolute;
+  inset: 0;
+  transition: transform 0.14s ease;
+}
+
+.dl4-mk2-selector-bar::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  width: 2.5px;
+  height: 11px;
+  background: #ffffff;
+  border-radius: 1px;
+  transform: translateX(-50%);
+}
+
+.dl4-mk2-mode-caption {
+  font-size: 0.46rem;
+  letter-spacing: 0.6px;
+  color: #86efac;
+  text-align: center;
+}
+
+.dl4-mk2-knobs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+  justify-items: center;
+}
+
+.dl4-mk2-knobs .knob-dial {
+  width: 36px;
+  height: 36px;
+  background: #0d0e10;
+  border: 2px solid #3d844b;
+  box-shadow: 0 0 0 1px #1a3d21, 0 2px 5px rgba(0, 0, 0, 0.8);
+}
+
+.dl4-mk2-knobs .knob-cap {
+  width: 28px;
+  height: 28px;
+  background: radial-gradient(circle at 35% 30%, #3f3f46 0%, #111214 75%);
+}
+
+.dl4-mk2-knobs .knob-pointer {
+  background: #ffffff;
+  width: 1.5px;
+  height: 10px;
+}
+
+.dl4-mk2-knobs .knob-label {
+  font-size: 0.44rem;
+  color: #f4f4f5;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+
+.dl4-mk2-knobs .knob-val {
+  font-size: 0.44rem;
+  color: #86efac;
+}
+
+.dl4-mk2-deck {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: center;
+  justify-items: center;
+  padding: 10px 10px 12px;
+  background: linear-gradient(180deg, #72c484 0%, #52a364 65%, #3d844b 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35);
+}
+
+.dl4-mk2-sw-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.dl4-mk2-sw-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.8px;
+  color: #111827;
+}
+
+.dl4-mk2-sw-sub {
+  font-size: 0.46rem;
+  color: #18181b;
+  letter-spacing: 0.3px;
+  opacity: 0.85;
+}
+
+.dl4-mk2-halo-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid #18181b;
   background: #1f2937;
-  padding: 10px 8px;
-  border-radius: 6px;
-  border: 1px solid #374151;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+  transition: transform 0.08s ease, box-shadow 0.12s ease;
+}
+
+.dl4-mk2-halo-btn:active {
+  transform: scale(0.94);
+}
+
+.dl4-mk2-halo-btn.lit-green {
+  border-color: #16a34a;
+  background: radial-gradient(circle, #86efac 0%, #22c55e 70%, #15803d 100%);
+  box-shadow: 0 0 12px #22c55e, 0 0 22px rgba(74, 222, 128, 0.75);
+}
+
+.dl4-mk2-halo-btn.lit-red {
+  border-color: #991b1b;
+  background: radial-gradient(circle, #fca5a5 0%, #ef4444 65%, #b91c1c 100%);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.85);
+}
+
+.dl4-mk2-chrome-cap {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #d4d4d8 55%, #71717a 100%);
+  border: 1px solid #52525b;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
 .pedal-empress {
@@ -2439,6 +2636,7 @@ kbd {
     height: 34px;
   }
 
+  .dl4-mk2-chassis,
   .pedal-dl4,
   .pedal-empress,
   .kp-chassis,
@@ -2589,6 +2787,7 @@ kbd {
   }
 
   /* Pedals full width on iPhone */
+  .dl4-mk2-chassis,
   .pedal-dl4,
   .pedal-empress,
   .kp-chassis,
