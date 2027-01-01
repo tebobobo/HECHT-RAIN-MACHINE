@@ -1,11 +1,13 @@
 * {
   box-sizing: border-box;
+  font-family: 'UniversTE20', sans-serif;
+  font-weight: 100;
   margin: 0;
   padding: 0;
 }
 
 body {
-  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'UniversTE20', sans-serif;
   background: #ffffff;
   color: #1f2937;
   min-height: 100vh;
@@ -28,6 +30,63 @@ body {
   min-height: 100vh;
   overflow: auto;
   background: #ffffff;
+}
+
+/* Dynamic Send/Return Patch Cables SVG */
+.patch-cables-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 1750px;
+  min-height: 920px;
+  pointer-events: none;
+  z-index: 30;
+  overflow: visible;
+}
+
+.patch-cable-shadow {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.22);
+  stroke-width: 7px;
+  stroke-linecap: round;
+  transform: translate(2px, 5px);
+}
+
+.patch-cable-wire {
+  fill: none;
+  stroke-width: 4.5px;
+  stroke-linecap: round;
+}
+
+.patch-cable-highlight {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.35);
+  stroke-width: 1.2px;
+  stroke-linecap: round;
+}
+
+/* Pancake Right-Angle Mono Jack Plug */
+.pancake-boot {
+  fill: #18181b;
+  stroke: #3f3f46;
+  stroke-width: 1px;
+}
+
+.pancake-metal-rim {
+  fill: #d4d4d8;
+  stroke: #52525b;
+  stroke-width: 1.4px;
+}
+
+.pancake-black-cap {
+  fill: #18181b;
+  stroke: #3f3f46;
+  stroke-width: 0.8px;
+}
+
+.pancake-screw {
+  fill: #a1a1aa;
 }
 
 /* Transparent on desktop so pedals remain free-floating draggable windows */
@@ -54,9 +113,9 @@ body {
   border-bottom: none;
   border-radius: 10px 10px 0 0;
   padding: 5px 12px;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.68rem;
-  font-weight: 800;
+  font-weight: 100;
   letter-spacing: 0.8px;
   cursor: grab;
   user-select: none;
@@ -124,7 +183,7 @@ body {
 }
 
 .brand-maker {
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.68rem;
   letter-spacing: 0.8px;
   color: #4b5563;
@@ -132,10 +191,10 @@ body {
 }
 
 .brand h1 {
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 1.05rem;
   letter-spacing: 2px;
-  font-weight: 800;
+  font-weight: 100;
   color: #111827;
 }
 
@@ -148,7 +207,7 @@ body {
 
 /* Tactile KO II style buttons */
 .btn {
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   background: #f3f4f6;
   color: #1f2937;
   border: 1px solid #9ca3af;
@@ -156,7 +215,7 @@ body {
   border-radius: 6px;
   padding: 7px 13px;
   font-size: 0.78rem;
-  font-weight: 700;
+  font-weight: 100;
   letter-spacing: 0.5px;
   text-transform: uppercase;
   cursor: pointer;
@@ -205,9 +264,9 @@ body {
 }
 
 .pad-badge {
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 100;
   padding: 6px 10px;
   border-radius: 6px;
   background: #e5e7eb;
@@ -233,12 +292,12 @@ body {
   border: 1px solid #b5b4ae;
   border-radius: 8px;
   padding: 7px 12px;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.74rem;
 }
 
 .room-title {
-  font-weight: 800;
+  font-weight: 100;
   color: #3f3f46;
   letter-spacing: 0.6px;
 }
@@ -256,9 +315,9 @@ body {
   border: 1px solid #9ca3af;
   background: #ffffff;
   color: #18181b;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 100;
 }
 
 .panic-host-wrap {
@@ -294,9 +353,9 @@ body {
 }
 
 .panic-label {
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.68rem;
-  font-weight: 600;
+  font-weight: 100;
   color: #71717a;
   letter-spacing: 0.4px;
   text-transform: lowercase;
@@ -304,7 +363,7 @@ body {
 
 .room-live-badge {
   color: #15803d;
-  font-weight: 800;
+  font-weight: 100;
 }
 
 .room-status-text {
@@ -345,9 +404,9 @@ body {
 }
 
 .hecht-gate-header h2 {
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.95rem;
-  font-weight: 800;
+  font-weight: 100;
   color: #18181b;
   letter-spacing: 0.8px;
 }
@@ -372,9 +431,9 @@ body {
   border: 1.5px solid #b5b4ae;
   background: #faf9f5;
   color: #18181b;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 100;
   cursor: pointer;
   text-align: left;
   transition: all 0.12s ease;
@@ -401,15 +460,15 @@ body {
   border: 1.5px solid #9ca3af;
   background: #ffffff;
   color: #18181b;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.85rem;
-  font-weight: 700;
+  font-weight: 100;
 }
 
 .hecht-gate-error {
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.74rem;
-  font-weight: 700;
+  font-weight: 100;
   color: #dc2626;
 }
 
@@ -429,12 +488,12 @@ body {
   border: 1px solid #3f3f46;
   border-radius: 8px;
   padding: 7px 12px;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
 }
 
 .roster-label {
   font-size: 0.68rem;
-  font-weight: 800;
+  font-weight: 100;
   color: #a1a1aa;
   letter-spacing: 0.8px;
 }
@@ -456,7 +515,7 @@ body {
   border: 1px solid var(--member-color, #52525b);
   color: #f4f4f5;
   font-size: 0.68rem;
-  font-weight: 700;
+  font-weight: 100;
 }
 
 .roster-pill.is-me {
@@ -471,14 +530,14 @@ body {
 
 .roster-activity {
   font-size: 0.68rem;
-  font-weight: 700;
+  font-weight: 100;
 }
 
 .control-item {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.8rem;
   color: #1f2937;
   background: #f3f4f6;
@@ -517,9 +576,9 @@ body {
 }
 
 .panel-section h2 {
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.7rem;
-  font-weight: 800;
+  font-weight: 100;
   text-transform: uppercase;
   letter-spacing: 1.4px;
   color: #3f3f46;
@@ -560,9 +619,9 @@ body {
   background: none;
   border: none;
   color: #18181b;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.78rem;
-  font-weight: 700;
+  font-weight: 100;
   cursor: pointer;
   flex: 1;
   text-align: left;
@@ -591,9 +650,9 @@ body {
   border: 1px solid #71717a;
   background: #d4d4d8;
   color: #18181b;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.68rem;
-  font-weight: 800;
+  font-weight: 100;
   cursor: pointer;
 }
 
@@ -624,9 +683,9 @@ body {
 
 .status-msg {
   margin-top: 8px;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 100;
   color: #ff5500;
   text-align: center;
 }
@@ -691,9 +750,9 @@ body {
 
 .platter-label {
   position: absolute;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.55rem;
-  font-weight: 700;
+  font-weight: 100;
   color: #64748b;
   letter-spacing: 0.5px;
 }
@@ -846,7 +905,7 @@ body {
 
 .footer-hint {
   text-align: center;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.74rem;
   color: #52525b;
 }
@@ -934,7 +993,7 @@ kbd {
 }
 
 .pedal-empress .pedal-model {
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 1.15rem;
   font-style: italic;
   letter-spacing: 0.5px;
@@ -944,19 +1003,19 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
 }
 
 .pedal-brand {
   font-size: 0.65rem;
-  font-weight: 800;
+  font-weight: 100;
   letter-spacing: 1px;
   opacity: 0.85;
 }
 
 .pedal-model {
   font-size: 0.78rem;
-  font-weight: 800;
+  font-weight: 100;
   letter-spacing: 0.8px;
 }
 
@@ -1045,14 +1104,14 @@ kbd {
 }
 
 .knob-label {
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.6rem;
-  font-weight: 800;
+  font-weight: 100;
   letter-spacing: 0.4px;
 }
 
 .knob-val {
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.58rem;
   opacity: 0.85;
 }
@@ -1066,9 +1125,9 @@ kbd {
   border: 2px solid #6b7280;
   background: linear-gradient(180deg, #e5e7eb 0%, #9ca3af 100%);
   color: #111827;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.68rem;
-  font-weight: 800;
+  font-weight: 100;
   cursor: pointer;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
 }
@@ -1089,39 +1148,116 @@ kbd {
   border: 1px solid #84a970;
   border-radius: 5px;
   padding: 5px 8px;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.7rem;
-  font-weight: 700;
+  font-weight: 100;
   cursor: pointer;
 }
 
 .dl4-switches {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 8px;
+  margin-top: 4px;
 }
 
-.dl4-sw {
-  height: 30px;
-  border-radius: 50%;
-  border: 2px solid #9ca3af;
-  background: linear-gradient(180deg, #e5e7eb 0%, #9ca3af 100%);
-  color: #111827;
-  font-family: ui-monospace, 'Consolas', monospace;
-  font-size: 0.65rem;
-  font-weight: 800;
+.empress-switches {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+/* Teenage Engineering style square tactile keycap (A, B, C, BYP/ON) */
+.te-sq-sw {
+  width: 44px;
+  height: 42px;
+  border-radius: 5px;
+  border: 1.5px solid #27272a;
+  background: linear-gradient(180deg, #b8b9bd 0%, #9fa1a6 100%);
+  color: #18181b;
+  font-family: 'UniversTE20', sans-serif;
+  font-size: 0.68rem;
+  font-weight: 100;
+  letter-spacing: 0.5px;
   cursor: pointer;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 5px 6px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 3px 0 #1f2937,
+    0 4px 6px rgba(0, 0, 0, 0.35);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.12s ease;
 }
 
-.dl4-sw.active {
-  border-color: #4ade80;
-  box-shadow: 0 0 8px #4ade80;
+.te-sq-sw:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 1px 0 #1f2937;
 }
 
-.dl4-sw:active {
-  transform: translateY(1px);
+.te-sq-sw.active {
+  background: linear-gradient(180deg, #d1fae5 0%, #4ade80 100%);
+  border-color: #14532d;
+  color: #052e16;
+  box-shadow:
+    0 0 10px rgba(74, 222, 128, 0.7),
+    0 3px 0 #14532d;
+}
+
+.te-sq-sw.te-byp {
+  background: linear-gradient(180deg, #27272a 0%, #18181b 100%);
+  color: #e4e4e7;
+}
+
+.te-sq-sw.te-byp.active-blue-sw {
+  background: linear-gradient(180deg, #16335e 0%, #0d1f3a 100%);
+  border-color: #091529;
+  color: #ffffff;
+  box-shadow:
+    0 0 10px rgba(56, 189, 248, 0.55),
+    0 3px 0 #091529;
+}
+
+/* Teenage Engineering style recessed circular button (TAP, MODE, HOLD) */
+.te-round-sw {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 4px solid #71717a;
+  background: radial-gradient(circle at 35% 30%, #f4f4f5 0%, #d4d4d8 65%, #a1a1aa 100%);
+  color: #18181b;
+  font-family: 'UniversTE20', sans-serif;
+  font-size: 0.54rem;
+  font-weight: 100;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    inset 0 2px 4px rgba(255, 255, 255, 0.8),
+    0 0 0 1.5px #3f3f46,
+    0 3px 6px rgba(0, 0, 0, 0.35);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.te-round-sw:active {
+  transform: scale(0.95);
+}
+
+.te-round-sw.active-freeze {
+  background: radial-gradient(circle at 35% 30%, #ff7a45 0%, #ff4d00 70%, #c2410c 100%);
+  border-color: #7c2d12;
+  color: #ffffff;
+  box-shadow:
+    0 0 10px rgba(255, 77, 0, 0.7),
+    0 0 0 1.5px #431407;
 }
 
 .empress-select {
@@ -1131,27 +1267,10 @@ kbd {
   border: 1px solid #9ca3af;
   border-radius: 5px;
   padding: 5px 8px;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.7rem;
-  font-weight: 700;
+  font-weight: 100;
   cursor: pointer;
-}
-
-.empress-switches {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-top: 2px;
-}
-
-.dl4-sw.active-blue-sw {
-  border-color: #38bdf8;
-  box-shadow: 0 0 8px #38bdf8;
-}
-
-.dl4-sw.active-freeze {
-  border-color: #f59e0b;
-  box-shadow: 0 0 8px #f59e0b;
 }
 
 /* =========================================
@@ -1165,7 +1284,7 @@ kbd {
   border-radius: 12px;
   padding: 12px 14px 10px;
   color: #1f2023;
-  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-family: 'UniversTE20', sans-serif;
   box-shadow:
     0 18px 40px rgba(0, 0, 0, 0.22),
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
@@ -1203,9 +1322,9 @@ kbd {
 }
 
 .kp-col .knob-label {
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.5rem;
-  font-weight: 700;
+  font-weight: 100;
   text-align: center;
   color: #52525b;
   line-height: 1.15;
@@ -1250,9 +1369,9 @@ kbd {
 }
 
 .kp-micro-label {
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.46rem;
-  font-weight: 700;
+  font-weight: 100;
   letter-spacing: 0.4px;
   color: #6b7280;
   text-align: center;
@@ -1290,9 +1409,9 @@ kbd {
   border: 1px solid #b9b8b2;
   background: linear-gradient(180deg, #f7f6f2 0%, #ecebe6 100%);
   color: #27272a;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.54rem;
-  font-weight: 700;
+  font-weight: 100;
   letter-spacing: 0.4px;
   cursor: pointer;
   line-height: 1.15;
@@ -1341,9 +1460,9 @@ kbd {
 }
 
 .kp-logo-korg {
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.85rem;
-  font-weight: 800;
+  font-weight: 100;
   letter-spacing: 1.2px;
   color: #18181b;
 }
@@ -1356,9 +1475,9 @@ kbd {
 }
 
 .kp-logo-main {
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 100;
   letter-spacing: 1.1px;
   color: #3f3f46;
 }
@@ -1433,9 +1552,9 @@ kbd {
   border: 1.5px solid #27272a;
   border-radius: 4px;
   padding: 4px 10px;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 1.02rem;
-  font-weight: 700;
+  font-weight: 100;
   color: #ffffff;
   letter-spacing: 2px;
   text-shadow: 0 0 6px rgba(255, 255, 255, 0.3);
@@ -1455,9 +1574,9 @@ kbd {
   border: 1px solid #b9b8b2;
   border-radius: 4px;
   padding: 2px 6px;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.45rem;
-  font-weight: 700;
+  font-weight: 100;
   cursor: pointer;
 }
 
@@ -1475,7 +1594,7 @@ kbd {
 }
 
 .kp-mem-caption {
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.44rem;
   letter-spacing: 0.8px;
   color: #71717a;
@@ -1511,9 +1630,9 @@ kbd {
   border: 1px solid #b9b8b2;
   background: linear-gradient(180deg, #faf9f5 0%, #edebe6 100%);
   color: #27272a;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.6rem;
-  font-weight: 700;
+  font-weight: 100;
   cursor: pointer;
   box-shadow: 0 1px 0 #ffffff inset, 0 1px 2px rgba(0, 0, 0, 0.08);
 }
@@ -1598,9 +1717,9 @@ kbd {
   border-radius: 6px;
   border: 1px solid #b9b8b2;
   background: #f4f3ef;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.66rem;
-  font-weight: 800;
+  font-weight: 100;
   color: #3f3f46;
   cursor: pointer;
   transition: all 0.1s ease;
@@ -1638,9 +1757,9 @@ kbd {
   border: 1.5px solid #cc3d00;
   background: radial-gradient(circle at 35% 35%, #ff6b2b 0%, #ff4d00 75%, #d93f00 100%);
   color: #ffffff;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.46rem;
-  font-weight: 800;
+  font-weight: 100;
   line-height: 1.1;
   cursor: pointer;
   box-shadow: 0 3px 8px rgba(255, 77, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4);
@@ -1681,7 +1800,7 @@ kbd {
   justify-content: space-between;
   margin-top: 6px;
   padding: 0 10px;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.46rem;
   color: #71717a;
 }
@@ -1708,7 +1827,7 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   border-bottom: 1px solid #c9c8c2;
   padding-bottom: 6px;
 }
@@ -1721,14 +1840,14 @@ kbd {
 
 .mkp-brand {
   font-size: 0.82rem;
-  font-weight: 800;
+  font-weight: 100;
   letter-spacing: 1.2px;
   color: #18181b;
 }
 
 .mkp-model {
   font-size: 0.66rem;
-  font-weight: 700;
+  font-weight: 100;
   color: #52525b;
   letter-spacing: 0.5px;
 }
@@ -1740,7 +1859,7 @@ kbd {
   border-radius: 4px;
   padding: 2px 8px;
   font-size: 0.68rem;
-  font-weight: 700;
+  font-weight: 100;
   letter-spacing: 1.2px;
 }
 
@@ -1812,7 +1931,7 @@ kbd {
   right: 8px;
   display: flex;
   justify-content: space-between;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.48rem;
   color: #71717a;
   pointer-events: none;
@@ -1843,9 +1962,9 @@ kbd {
   border: 1px solid #b9b8b2;
   background: linear-gradient(180deg, #faf9f5 0%, #ecebe6 100%);
   color: #27272a;
-  font-family: ui-monospace, 'Consolas', monospace;
+  font-family: 'UniversTE20', sans-serif;
   font-size: 0.62rem;
-  font-weight: 700;
+  font-weight: 100;
   cursor: pointer;
   box-shadow: 0 1px 0 #ffffff inset, 0 1px 2px rgba(0, 0, 0, 0.08);
   transition: transform 0.08s ease, background-color 0.1s ease;
@@ -1887,7 +2006,329 @@ kbd {
 
 .mkp-knobs-row .knob-val {
   color: #ff4d00;
-  font-weight: 700;
+  font-weight: 100;
+}
+
+/* =========================================
+   WALRUS AUDIO JANUS (Photo-Accurate Enclosure)
+   ========================================= */
+.janus-chassis {
+  position: relative;
+  width: 380px;
+  min-height: 270px;
+  background: linear-gradient(180deg, #faf9f5 0%, #f1efe8 100%);
+  border: 1.5px solid #cbd5e1;
+  border-radius: 0 0 10px 10px;
+  padding: 12px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #27272a;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.25), inset 0 1px 0 #ffffff;
+  overflow: visible;
+}
+
+.janus-plain-title {
+  font-size: 0.9rem;
+  letter-spacing: 3px;
+  color: #27272a;
+}
+
+.janus-side-jack {
+  position: absolute;
+  background: linear-gradient(180deg, #d4d4d8, #71717a);
+  border: 1px solid #3f3f46;
+}
+
+.janus-side-jack.dc {
+  left: -6px;
+  top: 42px;
+  width: 6px;
+  height: 24px;
+  border-radius: 2px 0 0 2px;
+  background: #18181b;
+}
+
+.janus-side-jack.in {
+  left: -5px;
+  bottom: 42px;
+  width: 5px;
+  height: 22px;
+  border-radius: 2px 0 0 2px;
+}
+
+.janus-side-jack.out {
+  right: -5px;
+  bottom: 42px;
+  width: 5px;
+  height: 22px;
+  border-radius: 0 2px 2px 0;
+}
+
+.janus-top-row {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.janus-stick-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.janus-joystick {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, #09090b 0%, #18181b 52%, #27272a 76%, #18181b 100%);
+  border: 7px solid #222428;
+  box-shadow:
+    inset 0 6px 14px rgba(0, 0, 0, 0.95),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+  cursor: grab;
+  touch-action: none;
+}
+
+.janus-joystick.lit {
+  box-shadow:
+    0 0 12px rgba(37, 99, 235, 0.45),
+    inset 0 6px 14px rgba(0, 0, 0, 0.95);
+}
+
+.janus-screw {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #111827;
+  border: 0.5px solid #52525b;
+}
+
+.janus-screw.tl { top: 4px; left: 4px; }
+.janus-screw.tr { top: 4px; right: 4px; }
+.janus-screw.bl { bottom: 4px; left: 4px; }
+.janus-screw.br { bottom: 4px; right: 4px; }
+
+.janus-stick-knob {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #52525b 0%, #18181b 70%, #09090b 100%);
+  border: 1.5px solid #71717a;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.9);
+  transform: translate(-50%, 50%);
+  pointer-events: none;
+}
+
+.janus-section-label {
+  font-size: 0.85rem;
+  letter-spacing: 1.5px;
+  color: #27272a;
+}
+
+.janus-center-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  padding-top: 6px;
+}
+
+.janus-toggle-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.janus-metal-toggle {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #e5e7eb 35%, #9ca3af 100%);
+  border: 1.5px solid #4b5563;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.janus-bat {
+  width: 6px;
+  height: 12px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #d1d5db, #6b7280, #f3f4f6);
+  border: 0.5px solid #374151;
+  transition: transform 0.12s ease;
+}
+
+.janus-bat.sym,
+.janus-bat.up {
+  transform: translateY(-3px);
+}
+
+.janus-bat.asym {
+  transform: translateY(0);
+}
+
+.janus-bat.octave,
+.janus-bat.down {
+  transform: translateY(3px);
+}
+
+.janus-micro {
+  font-size: 0.52rem;
+  letter-spacing: 0.6px;
+  color: #3f3f46;
+}
+
+/* Black fluted knobs aligned under TREM / FUZZ */
+.janus-knobs-row {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  align-items: center;
+  margin-top: -8px;
+  padding: 0 6px;
+}
+
+.janus-knob-slot {
+  display: flex;
+  justify-content: center;
+}
+
+.janus-knob-slot.left {
+  justify-content: flex-end;
+  padding-right: 10px;
+}
+
+.janus-knob-slot.mid {
+  justify-content: flex-start;
+  padding-left: 16px;
+}
+
+.janus-knob-slot.right {
+  justify-content: flex-end;
+}
+
+.janus-knobs-row .knob-dial {
+  width: 32px;
+  height: 32px;
+  background: #18181b;
+  border: 1.5px solid #3f3f46;
+}
+
+.janus-knobs-row .knob-cap {
+  width: 24px;
+  height: 24px;
+  background: conic-gradient(from 0deg, #27272a, #09090b, #3f3f46, #09090b, #27272a);
+}
+
+.janus-knobs-row .knob-pointer {
+  background: #ffffff;
+  width: 1.5px;
+  height: 8px;
+}
+
+.janus-knobs-row .knob-label {
+  color: #27272a;
+  font-size: 0.52rem;
+}
+
+/* Bottom hardware row: Tempo LED + 2 Hex-Nut Chrome Footswitches + 2 Jewel LEDs + Walrus Logo */
+.janus-footer-row {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 6px 0;
+}
+
+.janus-left-foots {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.janus-right-foots {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.janus-tempo-led {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fca5a5 0%, #991b1b 70%);
+  border: 2px solid #27272a;
+}
+
+.janus-tempo-led.pulsing {
+  animation: janusPulse 0.5s ease-in-out infinite;
+}
+
+@keyframes janusPulse {
+  0%, 100% {
+    background: radial-gradient(circle at 35% 35%, #fecaca 0%, #ef4444 70%);
+    box-shadow: 0 0 8px #ef4444;
+  }
+  50% {
+    background: radial-gradient(circle at 35% 35%, #fca5a5 0%, #7f1d1d 70%);
+    box-shadow: none;
+  }
+}
+
+.janus-jewel-led {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #cbd5e1 0%, #334155 75%);
+  border: 2px solid #27272a;
+}
+
+.janus-jewel-led.on {
+  background: radial-gradient(circle at 35% 35%, #e0f2fe 0%, #38bdf8 55%, #0284c7 100%);
+  box-shadow: 0 0 10px #38bdf8, 0 0 18px rgba(56, 189, 248, 0.85);
+}
+
+.janus-hex-footswitch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #d4d4d8 55%, #71717a 100%);
+  border: 3px solid #9ca3af;
+  box-shadow:
+    0 0 0 1.5px #52525b,
+    0 3px 5px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+  transition: transform 0.08s ease;
+}
+
+.janus-hex-footswitch:active {
+  transform: scale(0.93);
+}
+
+.janus-walrus-logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.05;
+  color: #18181b;
+  font-size: 0.56rem;
+  letter-spacing: 0.8px;
 }
 
 /* =========================================
@@ -1913,6 +2354,11 @@ kbd {
     align-items: center;
     gap: 18px;
     overflow-x: hidden;
+  }
+
+  .patch-cables-svg {
+    min-width: 0;
+    min-height: 0;
   }
 
   .effects-row {
@@ -1996,7 +2442,8 @@ kbd {
   .pedal-dl4,
   .pedal-empress,
   .kp-chassis,
-  .mkp-chassis {
+  .mkp-chassis,
+  .janus-chassis {
     width: 100%;
     max-width: 100%;
     height: auto;
@@ -2045,6 +2492,11 @@ kbd {
     flex-direction: column;
     gap: 14px;
     overflow-x: hidden;
+  }
+
+  .patch-cables-svg {
+    min-width: 0;
+    min-height: 0;
   }
 
   .draggable-window {
@@ -2140,7 +2592,8 @@ kbd {
   .pedal-dl4,
   .pedal-empress,
   .kp-chassis,
-  .mkp-chassis {
+  .mkp-chassis,
+  .janus-chassis {
     width: 100%;
     max-width: 100%;
     border-radius: 0 0 12px 12px;

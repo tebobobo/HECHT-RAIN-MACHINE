@@ -8,6 +8,8 @@ import {
   ReverbMode,
   KaossProgram,
   MiniKaossFx,
+  JanusClipMode,
+  JanusParams,
   DelayParams,
   ReverbParams,
   synthEngine,
@@ -27,6 +29,8 @@ interface DraggableWindowProps {
   defaultPos: { x: number; y: number };
   zIndex: number;
   onFocus: (id: string) => void;
+  onMove?: () => void;
+  registerRef?: (id: string, el: HTMLDivElement | null) => void;
   children: React.ReactNode;
 }
 
@@ -36,6 +40,8 @@ function DraggableWindow({
   defaultPos,
   zIndex,
   onFocus,
+  onMove,
+  registerRef,
   children,
 }: DraggableWindowProps) {
   const [pos, setPos] = useState(defaultPos);
@@ -56,14 +62,17 @@ function DraggableWindow({
       x: e.clientX - dragOffset.current.x,
       y: e.clientY - dragOffset.current.y,
     });
+    onMove?.();
   };
 
   const handlePointerUp = () => {
     dragOffset.current = null;
+    onMove?.();
   };
 
   return (
     <div
+      ref={(el) => registerRef?.(id, el)}
       className="draggable-window"
       data-window={id}
       style={{ transform: `translate(${pos.x}px, ${pos.y}px)`, zIndex }}
@@ -245,6 +254,7 @@ type SyncPayload =
   | { type: 'kaoss-gate'; enabled: boolean }
   | { type: 'kaoss-speed'; speed: number }
   | { type: 'mini-kaoss'; active: boolean; x: number; y: number; fx: MiniKaossFx; mix?: number; output?: number }
+  | { type: 'janus'; janus: JanusParams }
   | { type: 'presence'; member: BandMember }
   | { type: 'roster'; members: BandMember[] }
   | {
@@ -360,7 +370,158 @@ export default function App() {
   const mkpActiveRef = useRef<boolean>(false);
   const padMkpLastSendRef = useRef<number>(0);
 
-  const [zOrder, setZOrder] = useState<string[]>(['tenori', 'dl4', 'empress', 'kaoss', 'minikp']);
+  // Walrus Audio JANUS (Tremolo + Fuzz Dual Joystick)
+  const [janus, setJanus] = useState<JanusParams>({
+    tremEnabled: false,
+    fuzzEnabled: false,
+    tremX: 0.45,
+    tremY: 0.65,
+    tremLevel: 1.0,
+    fuzzX: 0.55,
+    fuzzY: 0.5,
+    fuzzLevel: 0.85,
+    fuzzBlend: 0.75,
+    mode: 'sym',
+    bassBoost: false,
+  });
+  const padJanusActiveRef = useRef<boolean>(false);
+  const padJanusLastSendRef = useRef<number>(0);
+
+  const [zOrder, setZOrder] = useState<string[]>(['tenori', 'dl4', 'empress', 'kaoss', 'minikp', 'janus']);
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const windowElsRef = useRef<Record<string, HTMLDivElement | null>>({});
+  const [patchCables, setPatchCables] = useState<
+    { id: string; d: string; x1: number; y1: number; x2: number; y2: number; color: string }[]
+  >([]);
+
+  const registerWindowRef = useCallback((id: string, el: HTMLDivElement | null) => {
+    windowElsRef.current[id] = el;
+  }, []);
+
+  const recomputeCables = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const cRect = canvas.getBoundingClientRect();
+    const sLeft = canvas.scrollLeft;
+    const sTop = canvas.scrollTop;
+
+    const getAnchor = (winId: string, rx: number, ry: number) => {
+      const el = windowElsRef.current[winId];
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return {
+        x: r.left - cRect.left + sLeft + r.width * rx,
+        y: r.top - cRect.top + sTop + r.height * ry,
+      };
+    };
+
+    // Orthogonal neatly-routed top-mounted pedalboard cables (never crossing pedal faces)
+    const getBox = (winId: string) => {
+      const el = windowElsRef.current[winId];
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return {
+        left: r.left - cRect.left + sLeft,
+        right: r.right - cRect.left + sLeft,
+        top: r.top - cRect.top + sTop,
+        bottom: r.bottom - cRect.top + sTop,
+        width: r.width,
+        height: r.height,
+      };
+    };
+
+    const buildRoundedPoly = (pts: [number, number][]) => {
+      if (pts.length < 2) return '';
+      const r = 10;
+      let d = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+      for (let i = 1; i < pts.length - 1; i++) {
+        const [px, py] = pts[i - 1];
+        const [cx, cy] = pts[i];
+        const [nx, ny] = pts[i + 1];
+        const d1 = Math.hypot(cx - px, cy - py);
+        const d2 = Math.hypot(nx - cx, ny - cy);
+        const cr = Math.min(r, d1 / 2, d2 / 2);
+        if (cr < 1.5) {
+          d += ` L ${cx.toFixed(1)} ${cy.toFixed(1)}`;
+          continue;
+        }
+        const bx = cx - ((cx - px) / d1) * cr;
+        const by = cy - ((cy - py) / d1) * cr;
+        const ax = cx + ((nx - cx) / d2) * cr;
+        const ay = cy + ((ny - cy) / d2) * cr;
+        d += ` L ${bx.toFixed(1)} ${by.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${ax.toFixed(1)} ${ay.toFixed(1)}`;
+      }
+      const last = pts[pts.length - 1];
+      d += ` L ${last[0].toFixed(1)} ${last[1].toFixed(1)}`;
+      return d;
+    };
+
+    const nextCables: { id: string; d: string; x1: number; y1: number; x2: number; y2: number; color: string }[] = [];
+
+    const addSimpleTopCable = (
+      id: string,
+      from: [string, number, number],
+      to: [string, number, number],
+      laneOffset: number,
+      color: string
+    ) => {
+      const p1 = getAnchor(...from);
+      const p2 = getAnchor(...to);
+      if (!p1 || !p2) return;
+      const topY = Math.max(8, Math.min(p1.y, p2.y) + laneOffset);
+      const d = buildRoundedPoly([
+        [p1.x, p1.y],
+        [p1.x, topY],
+        [p2.x, topY],
+        [p2.x, p2.y],
+      ]);
+      nextCables.push({ id, d, x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, color });
+    };
+
+    // 1. Tenori -> DL4
+    addSimpleTopCable('tenori-dl4', ['tenori', 0.72, 0.015], ['dl4', 0.14, 0.02], -22, '#ef4444');
+    // 2. DL4 -> Empress
+    addSimpleTopCable('dl4-empress', ['dl4', 0.86, 0.02], ['empress', 0.16, 0.02], -28, '#ef4444');
+
+    // 3. Empress -> Mini KP (routed cleanly around right of Empress & through the gap above Mini KP)
+    const empBox = getBox('empress');
+    const mkpBox = getBox('minikp');
+    const pEmpOut = getAnchor('empress', 0.84, 0.02);
+    const pMkpIn = getAnchor('minikp', 0.65, 0.015);
+    if (empBox && mkpBox && pEmpOut && pMkpIn) {
+      const topY = Math.max(8, empBox.top - 26);
+      const rightChannelX = empBox.right + 24;
+      const gapY = (empBox.bottom + mkpBox.top) / 2;
+      const d = buildRoundedPoly([
+        [pEmpOut.x, pEmpOut.y],
+        [pEmpOut.x, topY],
+        [rightChannelX, topY],
+        [rightChannelX, gapY],
+        [pMkpIn.x, gapY],
+        [pMkpIn.x, pMkpIn.y],
+      ]);
+      nextCables.push({
+        id: 'empress-mkp',
+        d,
+        x1: pEmpOut.x,
+        y1: pEmpOut.y,
+        x2: pMkpIn.x,
+        y2: pMkpIn.y,
+        color: '#22c55e',
+      });
+    }
+
+    // 4. Mini KP -> Kaossilator Pro+
+    addSimpleTopCable('mkp-kaoss', ['minikp', 0.82, 0.015], ['kaoss', 0.16, 0.02], -22, '#ef4444');
+    // 5. Kaossilator Pro+ -> Tenori Return
+    addSimpleTopCable('kaoss-return', ['kaoss', 0.84, 0.02], ['tenori', 0.84, 0.015], -58, '#dc2626');
+
+    setPatchCables(nextCables);
+  }, []);
+
+  const scheduleCableUpdate = useCallback(() => {
+    requestAnimationFrame(recomputeCables);
+  }, [recomputeCables]);
   const [syncEnabled, setSyncEnabled] = useState<boolean>(Boolean(import.meta.hot));
   const [audioMuted, setAudioMuted] = useState<boolean>(false);
   const [gamepadConnected, setGamepadConnected] = useState<boolean>(false);
@@ -445,6 +606,17 @@ export default function App() {
     [sendSync]
   );
 
+  const updateJanus = useCallback(
+    (updater: JanusParams | ((prev: JanusParams) => JanusParams)) => {
+      setJanus((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        sendSync({ type: 'janus', janus: next });
+        return next;
+      });
+    },
+    [sendSync]
+  );
+
   const toggleAudioMute = useCallback(() => {
     setAudioMuted((prev) => {
       const next = !prev;
@@ -492,6 +664,10 @@ export default function App() {
   useEffect(() => {
     synthEngine.setReverb(reverb);
   }, [reverb]);
+
+  useEffect(() => {
+    synthEngine.setJanus(janus);
+  }, [janus]);
 
   const triggerLedRipple = useCallback((triggeredRows: number[], col: number) => {
     if (triggeredRows.length === 0) return;
@@ -746,6 +922,9 @@ export default function App() {
             msg.mix ?? mkpMix,
             msg.output ?? mkpOutput
           );
+          break;
+        case 'janus':
+          setJanus(msg.janus);
           break;
       }
     },
@@ -1177,80 +1356,129 @@ export default function App() {
           });
         }
 
-        // --- LEFT ANALOG (axes 0,1) or LT/L2 (6): Mini Kaoss Pad Master FX ---
+        // --- CHECK L2 + R2 HELD TOGETHER -> WALRUS AUDIO JANUS DUAL JOYSTICK ---
         const ltPressed = Boolean(pad.buttons[6] && (pad.buttons[6].pressed || pad.buttons[6].value > 0.2));
+        const rtPressed = Boolean(pad.buttons[7] && (pad.buttons[7].pressed || pad.buttons[7].value > 0.2));
         const lx = pad.axes[0] ?? 0;
         const ly = pad.axes[1] ?? 0;
-        const lMag = Math.hypot(lx, ly);
-        const mkpShouldPlay = ltPressed || lMag > 0.18;
-        const mkpX = Math.min(1, Math.max(0, (lx + 1) / 2));
-        const mkpY = Math.min(1, Math.max(0, (1 - ly) / 2));
+        const rx = pad.axes[2] ?? 0;
+        const ry = pad.axes[3] ?? 0;
 
-        if (mkpShouldPlay) {
+        if (ltPressed && rtPressed) {
           synthEngine.ensureContext();
-          mkpActiveRef.current = true;
-          synthEngine.setMiniKaoss(true, mkpX, mkpY, cbs.mkpFx, cbs.mkpMix, cbs.mkpOutput);
-          setMkpPos({ x: mkpX, y: mkpY });
-          const now = performance.now();
-          if (now - padMkpLastSendRef.current > 35) {
-            padMkpLastSendRef.current = now;
+          padJanusActiveRef.current = true;
+          const tX = Math.min(1, Math.max(0, (lx + 1) / 2));
+          const tY = Math.min(1, Math.max(0, (1 - ly) / 2));
+          const fX = Math.min(1, Math.max(0, (rx + 1) / 2));
+          const fY = Math.min(1, Math.max(0, (1 - ry) / 2));
+
+          setJanus((prev) => {
+            const next: JanusParams = {
+              ...prev,
+              tremEnabled: true,
+              tremX: tX,
+              tremY: tY,
+              fuzzX: fX,
+              fuzzY: fY,
+            };
+            const now = performance.now();
+            if (now - padJanusLastSendRef.current > 40) {
+              padJanusLastSendRef.current = now;
+              cbs.sendSync({ type: 'janus', janus: next });
+            }
+            return next;
+          });
+
+          // Release Mini KP / Kaossilator if they were active before L2+R2
+          if (mkpActiveRef.current && !cbs.mkpHold) {
+            mkpActiveRef.current = false;
+            synthEngine.setMiniKaoss(false, 0.5, 0.5, cbs.mkpFx, cbs.mkpMix, cbs.mkpOutput);
+            setMkpPos(null);
+          }
+          if (padKaossActiveRef.current) {
+            padKaossActiveRef.current = false;
+            synthEngine.stopKaoss();
+            setKaossPos(null);
+          }
+        } else {
+          if (padJanusActiveRef.current) {
+            padJanusActiveRef.current = false;
+            setJanus((prev) => {
+              const next = { ...prev, tremEnabled: false };
+              cbs.sendSync({ type: 'janus', janus: next });
+              return next;
+            });
+          }
+
+          // --- LEFT ANALOG (axes 0,1) or LT/L2 (6): Mini Kaoss Pad Master FX ---
+          const lMag = Math.hypot(lx, ly);
+          const mkpShouldPlay = ltPressed || lMag > 0.18;
+          const mkpX = Math.min(1, Math.max(0, (lx + 1) / 2));
+          const mkpY = Math.min(1, Math.max(0, (1 - ly) / 2));
+
+          if (mkpShouldPlay) {
+            synthEngine.ensureContext();
+            mkpActiveRef.current = true;
+            synthEngine.setMiniKaoss(true, mkpX, mkpY, cbs.mkpFx, cbs.mkpMix, cbs.mkpOutput);
+            setMkpPos({ x: mkpX, y: mkpY });
+            const now = performance.now();
+            if (now - padMkpLastSendRef.current > 35) {
+              padMkpLastSendRef.current = now;
+              cbs.sendSync({
+                type: 'mini-kaoss',
+                active: true,
+                x: mkpX,
+                y: mkpY,
+                fx: cbs.mkpFx,
+                mix: cbs.mkpMix,
+                output: cbs.mkpOutput,
+              });
+            }
+          } else if (mkpActiveRef.current && !cbs.mkpHold) {
+            mkpActiveRef.current = false;
+            synthEngine.setMiniKaoss(false, 0.5, 0.5, cbs.mkpFx, cbs.mkpMix, cbs.mkpOutput);
+            setMkpPos(null);
             cbs.sendSync({
               type: 'mini-kaoss',
-              active: true,
-              x: mkpX,
-              y: mkpY,
+              active: false,
+              x: 0.5,
+              y: 0.5,
               fx: cbs.mkpFx,
               mix: cbs.mkpMix,
               output: cbs.mkpOutput,
             });
           }
-        } else if (mkpActiveRef.current && !cbs.mkpHold) {
-          mkpActiveRef.current = false;
-          synthEngine.setMiniKaoss(false, 0.5, 0.5, cbs.mkpFx, cbs.mkpMix, cbs.mkpOutput);
-          setMkpPos(null);
-          cbs.sendSync({
-            type: 'mini-kaoss',
-            active: false,
-            x: 0.5,
-            y: 0.5,
-            fx: cbs.mkpFx,
-            mix: cbs.mkpMix,
-            output: cbs.mkpOutput,
-          });
-        }
 
-        // --- RIGHT ANALOG (axes 2,3) or RT/R2 (7): Korg Kaossilator Pro+ Synth ---
-        const rtPressed = Boolean(pad.buttons[7] && (pad.buttons[7].pressed || pad.buttons[7].value > 0.2));
-        const rx = pad.axes[2] ?? 0;
-        const ry = pad.axes[3] ?? 0;
-        const rMag = Math.hypot(rx, ry);
-        const shouldPlayKaoss = rtPressed || rMag > 0.18;
-        const x = Math.min(1, Math.max(0, (rx + 1) / 2));
-        const y = Math.min(1, Math.max(0, (1 - ry) / 2));
+          // --- RIGHT ANALOG (axes 2,3) or RT/R2 (7): Korg Kaossilator Pro+ Synth ---
+          const rMag = Math.hypot(rx, ry);
+          const shouldPlayKaoss = rtPressed || rMag > 0.18;
+          const x = Math.min(1, Math.max(0, (rx + 1) / 2));
+          const y = Math.min(1, Math.max(0, (1 - ry) / 2));
 
-        if (shouldPlayKaoss) {
-          if (!padKaossActiveRef.current) {
-            padKaossActiveRef.current = true;
-            synthEngine.ensureContext();
-            synthEngine.startKaoss(x, y, cbs.kaossProg);
-            setKaossPos({ x, y });
-            cbs.lightKaossPadCell(x, y);
-            cbs.sendSync({ type: 'kaoss-start', x, y, prog: cbs.kaossProg });
-          } else {
-            synthEngine.moveKaoss(x, y, cbs.kaossProg);
-            setKaossPos({ x, y });
-            cbs.lightKaossPadCell(x, y);
-            const now = performance.now();
-            if (now - padLastKaossSendRef.current > 35) {
-              padLastKaossSendRef.current = now;
-              cbs.sendSync({ type: 'kaoss-move', x, y, prog: cbs.kaossProg });
+          if (shouldPlayKaoss) {
+            if (!padKaossActiveRef.current) {
+              padKaossActiveRef.current = true;
+              synthEngine.ensureContext();
+              synthEngine.startKaoss(x, y, cbs.kaossProg);
+              setKaossPos({ x, y });
+              cbs.lightKaossPadCell(x, y);
+              cbs.sendSync({ type: 'kaoss-start', x, y, prog: cbs.kaossProg });
+            } else {
+              synthEngine.moveKaoss(x, y, cbs.kaossProg);
+              setKaossPos({ x, y });
+              cbs.lightKaossPadCell(x, y);
+              const now = performance.now();
+              if (now - padLastKaossSendRef.current > 35) {
+                padLastKaossSendRef.current = now;
+                cbs.sendSync({ type: 'kaoss-move', x, y, prog: cbs.kaossProg });
+              }
             }
+          } else if (padKaossActiveRef.current) {
+            padKaossActiveRef.current = false;
+            synthEngine.stopKaoss();
+            setKaossPos(null);
+            cbs.sendSync({ type: 'kaoss-stop' });
           }
-        } else if (padKaossActiveRef.current) {
-          padKaossActiveRef.current = false;
-          synthEngine.stopKaoss();
-          setKaossPos(null);
-          cbs.sendSync({ type: 'kaoss-stop' });
         }
 
         prevPadBtnsRef.current = btns;
@@ -1563,6 +1791,12 @@ export default function App() {
   const activeKaossMem = KAOSS_MEM_PROGRAMS.find((m) => m.slot === kaossSlot) ?? KAOSS_MEM_PROGRAMS[0];
   const kaossLcdText = kaossDisplayMode === 'BPM' ? String(bpm).padStart(3, '0') : activeKaossMem.code;
 
+  useEffect(() => {
+    scheduleCableUpdate();
+    window.addEventListener('resize', scheduleCableUpdate);
+    return () => window.removeEventListener('resize', scheduleCableUpdate);
+  }, [scheduleCableUpdate, currentMember]);
+
   if (!currentMember) {
     return (
       <div className="hecht-gate-backdrop">
@@ -1624,14 +1858,41 @@ export default function App() {
   }
 
   return (
-    <div className="desk-canvas">
+    <div ref={canvasRef} className="desk-canvas">
+      {/* Dynamic Send/Return Patch Cables SVG Overlay */}
+      <svg className="patch-cables-svg" aria-hidden="true">
+        {patchCables.map((c) => (
+          <g key={c.id}>
+            <path d={c.d} className="patch-cable-shadow" />
+            <path d={c.d} className="patch-cable-wire" style={{ stroke: c.color }} />
+            <path d={c.d} className="patch-cable-highlight" />
+            {/* Right-angle pancake mono jack plug 1 */}
+            <g transform={`translate(${c.x1}, ${c.y1})`}>
+              <rect x={-4} y={-12} width={8} height={9} rx={2} className="pancake-boot" />
+              <circle cx={0} cy={0} r={9} className="pancake-metal-rim" />
+              <circle cx={0} cy={0} r={6.8} className="pancake-black-cap" />
+              <circle cx={0} cy={-4} r={1.3} className="pancake-screw" />
+            </g>
+            {/* Right-angle pancake mono jack plug 2 */}
+            <g transform={`translate(${c.x2}, ${c.y2})`}>
+              <rect x={-4} y={-12} width={8} height={9} rx={2} className="pancake-boot" />
+              <circle cx={0} cy={0} r={9} className="pancake-metal-rim" />
+              <circle cx={0} cy={0} r={6.8} className="pancake-black-cap" />
+              <circle cx={0} cy={-4} r={1.3} className="pancake-screw" />
+            </g>
+          </g>
+        ))}
+      </svg>
+
       {/* Tenori-II Window */}
       <DraggableWindow
         id="tenori"
         title="hecht-engineering TENORI-II"
-        defaultPos={{ x: 20, y: 20 }}
+        defaultPos={{ x: 24, y: 76 }}
         zIndex={getZ('tenori')}
         onFocus={bringToFront}
+        onMove={scheduleCableUpdate}
+        registerRef={registerWindowRef}
       >
         <div className="app-wrapper">
           <header className="controls-bar">
@@ -1924,9 +2185,11 @@ export default function App() {
       <DraggableWindow
         id="dl4"
         title="LINE 6 DL4 MkII"
-        defaultPos={{ x: 940, y: 20 }}
+        defaultPos={{ x: 944, y: 76 }}
         zIndex={getZ('dl4')}
         onFocus={bringToFront}
+        onMove={scheduleCableUpdate}
+        registerRef={registerWindowRef}
       >
         <div className={`pedal pedal-dl4 ${delay.enabled ? 'on' : ''}`}>
           <div className="pedal-header">
@@ -2003,13 +2266,13 @@ export default function App() {
               <button
                 key={slot}
                 type="button"
-                className={`dl4-sw ${delay.enabled && dl4Preset === slot ? 'active' : ''}`}
+                className={`te-sq-sw ${delay.enabled && dl4Preset === slot ? 'active' : ''}`}
                 onClick={() => handleDl4Preset(slot)}
               >
                 {slot}
               </button>
             ))}
-            <button type="button" className="dl4-sw tap" onClick={handleDl4Tap}>
+            <button type="button" className="te-round-sw tap" onClick={handleDl4Tap}>
               TAP
             </button>
           </div>
@@ -2020,9 +2283,11 @@ export default function App() {
       <DraggableWindow
         id="empress"
         title="EMPRESS REVERB"
-        defaultPos={{ x: 940, y: 295 }}
+        defaultPos={{ x: 1324, y: 76 }}
         zIndex={getZ('empress')}
         onFocus={bringToFront}
+        onMove={scheduleCableUpdate}
+        registerRef={registerWindowRef}
       >
         <div className={`pedal pedal-empress ${reverb.enabled ? 'on' : ''}`}>
           <div className="pedal-header">
@@ -2104,12 +2369,12 @@ export default function App() {
           </div>
 
           <div className="empress-switches">
-            <button type="button" className="dl4-sw" onClick={cycleReverbMode}>
+            <button type="button" className="te-round-sw" onClick={cycleReverbMode}>
               MODE
             </button>
             <button
               type="button"
-              className={`dl4-sw ${reverb.freeze ? 'active-freeze' : ''}`}
+              className={`te-round-sw ${reverb.freeze ? 'active-freeze' : ''}`}
               onClick={() => {
                 synthEngine.ensureContext();
                 updateReverb((r) => ({ ...r, enabled: true, freeze: !r.freeze }));
@@ -2119,7 +2384,7 @@ export default function App() {
             </button>
             <button
               type="button"
-              className={`dl4-sw ${reverb.enabled ? 'active-blue-sw' : ''}`}
+              className={`te-sq-sw te-byp ${reverb.enabled ? 'active-blue-sw' : ''}`}
               onClick={() => {
                 synthEngine.ensureContext();
                 updateReverb((r) => ({ ...r, enabled: !r.enabled }));
@@ -2135,9 +2400,11 @@ export default function App() {
       <DraggableWindow
         id="kaoss"
         title="KORG KAOSSILATOR PRO+"
-        defaultPos={{ x: 940, y: 635 }}
+        defaultPos={{ x: 1250, y: 455 }}
         zIndex={getZ('kaoss')}
         onFocus={bringToFront}
+        onMove={scheduleCableUpdate}
+        registerRef={registerWindowRef}
       >
         <div className="kp-chassis">
           {/* Top Jack Accents */}
@@ -2401,9 +2668,11 @@ export default function App() {
       <DraggableWindow
         id="minikp"
         title="KORG MINI KP • LFO FILTER"
-        defaultPos={{ x: 560, y: 740 }}
+        defaultPos={{ x: 970, y: 410 }}
         zIndex={getZ('minikp')}
         onFocus={bringToFront}
+        onMove={scheduleCableUpdate}
+        registerRef={registerWindowRef}
       >
         <div className="mkp-chassis">
           <div className="mkp-header">
@@ -2565,6 +2834,199 @@ export default function App() {
                 }
               }}
             />
+          </div>
+        </div>
+      </DraggableWindow>
+
+      {/* WALRUS AUDIO JANUS Window (Dual Joystick Tremolo + Fuzz, L2+R2 on Rexus Daxa) */}
+      <DraggableWindow
+        id="janus"
+        title="WALRUS AUDIO JANUS • L2+R2"
+        defaultPos={{ x: 600, y: 745 }}
+        zIndex={getZ('janus')}
+        onFocus={bringToFront}
+        onMove={scheduleCableUpdate}
+        registerRef={registerWindowRef}
+      >
+        <div className="janus-chassis">
+          {/* Left/Right Side Jack Nubs */}
+          <span className="janus-side-jack dc" title="9V DC" />
+          <span className="janus-side-jack in" title="Audio In" />
+          <span className="janus-side-jack out" title="Audio Out" />
+
+          <div className="janus-top-row">
+            {/* Left Joystick: TREMOLO */}
+            <div className="janus-stick-col">
+              <div
+                className={`janus-joystick ${janus.tremEnabled ? 'lit' : ''}`}
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  synthEngine.ensureContext();
+                  const p = updateKaossFromPointer(e);
+                  updateJanus((j) => ({ ...j, tremX: p.x, tremY: p.y }));
+                }}
+                onPointerMove={(e) => {
+                  if (e.buttons !== 1) return;
+                  const p = updateKaossFromPointer(e);
+                  updateJanus((j) => ({ ...j, tremX: p.x, tremY: p.y }));
+                }}
+                title="Drag untuk atur Tremolo Rate (X) & Depth (Y)"
+              >
+                <span className="janus-screw tl" />
+                <span className="janus-screw tr" />
+                <span className="janus-screw bl" />
+                <span className="janus-screw br" />
+                <div
+                  className="janus-stick-knob"
+                  style={{
+                    left: `${janus.tremX * 100}%`,
+                    bottom: `${janus.tremY * 100}%`,
+                  }}
+                />
+              </div>
+              <span className="janus-section-label">TREM</span>
+            </div>
+
+            {/* Center Metallic Mini Toggles: MODE & BASS */}
+            <div className="janus-center-toggles">
+              <div className="janus-toggle-wrap">
+                <button
+                  type="button"
+                  className="janus-metal-toggle"
+                  onClick={() => {
+                    const modes: JanusClipMode[] = ['sym', 'asym', 'octave'];
+                    const next = modes[(modes.indexOf(janus.mode) + 1) % modes.length];
+                    updateJanus((j) => ({ ...j, mode: next }));
+                  }}
+                  title={`Clip Mode: ${janus.mode.toUpperCase()}`}
+                >
+                  <span className={`janus-bat ${janus.mode}`} />
+                </button>
+                <span className="janus-micro">MODE</span>
+              </div>
+
+              <div className="janus-toggle-wrap">
+                <button
+                  type="button"
+                  className="janus-metal-toggle"
+                  onClick={() => updateJanus((j) => ({ ...j, bassBoost: !j.bassBoost }))}
+                  title={`Bass Boost: ${janus.bassBoost ? 'ON' : 'OFF'}`}
+                >
+                  <span className={`janus-bat ${janus.bassBoost ? 'up' : 'down'}`} />
+                </button>
+                <span className="janus-micro">BASS</span>
+              </div>
+            </div>
+
+            {/* Right Joystick: FUZZ */}
+            <div className="janus-stick-col">
+              <div
+                className={`janus-joystick ${janus.fuzzEnabled ? 'lit' : ''}`}
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  synthEngine.ensureContext();
+                  const p = updateKaossFromPointer(e);
+                  updateJanus((j) => ({ ...j, fuzzX: p.x, fuzzY: p.y }));
+                }}
+                onPointerMove={(e) => {
+                  if (e.buttons !== 1) return;
+                  const p = updateKaossFromPointer(e);
+                  updateJanus((j) => ({ ...j, fuzzX: p.x, fuzzY: p.y }));
+                }}
+                title="Drag untuk atur Fuzz Tone (X) & Gain (Y)"
+              >
+                <span className="janus-screw tl" />
+                <span className="janus-screw tr" />
+                <span className="janus-screw bl" />
+                <span className="janus-screw br" />
+                <div
+                  className="janus-stick-knob"
+                  style={{
+                    left: `${janus.fuzzX * 100}%`,
+                    bottom: `${janus.fuzzY * 100}%`,
+                  }}
+                />
+              </div>
+              <span className="janus-section-label">FUZZ</span>
+            </div>
+          </div>
+
+          <div className="janus-knobs-row">
+            <div className="janus-knob-slot left">
+              <RotaryKnob
+                label="LEVEL"
+                min={0.2}
+                max={1.5}
+                step={0.05}
+                value={janus.tremLevel}
+                displayValue=""
+                onChange={(v) => updateJanus((j) => ({ ...j, tremLevel: v }))}
+              />
+            </div>
+            <div className="janus-knob-slot mid">
+              <RotaryKnob
+                label="LEVEL"
+                min={0.2}
+                max={1.5}
+                step={0.05}
+                value={janus.fuzzLevel}
+                displayValue=""
+                onChange={(v) => updateJanus((j) => ({ ...j, fuzzLevel: v }))}
+              />
+            </div>
+            <div className="janus-knob-slot right">
+              <RotaryKnob
+                label="BLEND"
+                min={0}
+                max={1}
+                step={0.01}
+                value={janus.fuzzBlend}
+                displayValue=""
+                onChange={(v) => updateJanus((j) => ({ ...j, fuzzBlend: v }))}
+              />
+            </div>
+          </div>
+
+          <div className="janus-footer-row">
+            <div className="janus-left-foots">
+              <span
+                className={`janus-tempo-led ${janus.tremEnabled ? 'pulsing' : ''}`}
+                style={{ animationDuration: `${(1 / (0.8 + janus.tremX * 13.2)).toFixed(2)}s` }}
+                title="Tremolo LFO Rate LED"
+              />
+              <button
+                type="button"
+                className="janus-hex-footswitch"
+                onClick={() => {
+                  synthEngine.ensureContext();
+                  updateJanus((j) => ({ ...j, tremEnabled: !j.tremEnabled }));
+                }}
+                title="Tremolo Bypass / On"
+                aria-label="Tremolo Footswitch"
+              />
+              <span className={`janus-jewel-led ${janus.tremEnabled ? 'on' : ''}`} />
+            </div>
+
+            <span className="janus-plain-title">JANUS</span>
+
+            <div className="janus-right-foots">
+              <span className={`janus-jewel-led ${janus.fuzzEnabled ? 'on' : ''}`} />
+              <button
+                type="button"
+                className="janus-hex-footswitch"
+                onClick={() => {
+                  synthEngine.ensureContext();
+                  updateJanus((j) => ({ ...j, fuzzEnabled: !j.fuzzEnabled }));
+                }}
+                title="Fuzz Bypass / On"
+                aria-label="Fuzz Footswitch"
+              />
+            </div>
+
+            <div className="janus-walrus-logo">
+              <span>WALRUS</span>
+              <span>AUDIO</span>
+            </div>
           </div>
         </div>
       </DraggableWindow>

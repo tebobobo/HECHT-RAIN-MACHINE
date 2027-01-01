@@ -19,6 +19,22 @@ export type KaossProgram = 'lead' | 'acid' | 'pad' | 'pluck';
 
 export type MiniKaossFx = 'lpf' | 'hpf' | 'bpf';
 
+export type JanusClipMode = 'sym' | 'asym' | 'octave';
+
+export interface JanusParams {
+  tremEnabled: boolean;
+  fuzzEnabled: boolean;
+  tremX: number;      // 0 - 1 (Rate)
+  tremY: number;      // 0 - 1 (Depth)
+  tremLevel: number;  // 0 - 1.5
+  fuzzX: number;      // 0 - 1 (Tone)
+  fuzzY: number;      // 0 - 1 (Gain/Drive)
+  fuzzLevel: number;  // 0 - 1.5
+  fuzzBlend: number;  // 0 - 1
+  mode: JanusClipMode;
+  bassBoost: boolean;
+}
+
 export interface DelayParams {
   enabled: boolean;
   mode: Dl4Mode;
@@ -88,6 +104,33 @@ export class SynthEngine {
   private mkpDry: GainNode | null = null;
   private mkpWet: GainNode | null = null;
   private mkpOutput: GainNode | null = null;
+
+  // Walrus Audio JANUS (Tremolo + Fuzz) nodes
+  private janusTremGain: GainNode | null = null;
+  private janusTremLfo: OscillatorNode | null = null;
+  private janusTremLfoDepth: GainNode | null = null;
+  private janusTremOut: GainNode | null = null;
+  private janusFuzzDrive: GainNode | null = null;
+  private janusFuzzShaper: WaveShaperNode | null = null;
+  private janusFuzzTone: BiquadFilterNode | null = null;
+  private janusFuzzBass: BiquadFilterNode | null = null;
+  private janusFuzzDry: GainNode | null = null;
+  private janusFuzzWet: GainNode | null = null;
+  private janusFuzzOut: GainNode | null = null;
+
+  private janusParams: JanusParams = {
+    tremEnabled: false,
+    fuzzEnabled: false,
+    tremX: 0.45,
+    tremY: 0.65,
+    tremLevel: 1.0,
+    fuzzX: 0.55,
+    fuzzY: 0.5,
+    fuzzLevel: 0.85,
+    fuzzBlend: 0.75,
+    mode: 'sym',
+    bassBoost: false,
+  };
 
   // Korg Kaossilator live X-Y synth nodes
   private kaossOsc: OscillatorNode | null = null;
@@ -228,10 +271,55 @@ export class SynthEngine {
       this.mkpFilter.connect(this.mkpWet);
       this.mkpWet.connect(this.mkpOutput);
 
-      this.mkpOutput.connect(this.compressor);
+      // --- Setup Walrus Audio JANUS (Tremolo -> Fuzz) ---
+      this.janusTremGain = this.ctx.createGain();
+      this.janusTremGain.gain.setValueAtTime(1, this.ctx.currentTime);
+      this.janusTremLfo = this.ctx.createOscillator();
+      this.janusTremLfo.type = 'sine';
+      this.janusTremLfo.frequency.setValueAtTime(5, this.ctx.currentTime);
+      this.janusTremLfoDepth = this.ctx.createGain();
+      this.janusTremLfoDepth.gain.setValueAtTime(0, this.ctx.currentTime);
+      this.janusTremLfo.connect(this.janusTremLfoDepth);
+      this.janusTremLfoDepth.connect(this.janusTremGain.gain);
+      this.janusTremLfo.start();
+
+      this.janusTremOut = this.ctx.createGain();
+      this.mkpOutput.connect(this.janusTremGain);
+      this.janusTremGain.connect(this.janusTremOut);
+
+      this.janusFuzzDrive = this.ctx.createGain();
+      this.janusFuzzShaper = this.ctx.createWaveShaper();
+      this.janusFuzzShaper.oversample = '2x';
+      this.buildJanusClipCurve('sym', 0.5);
+
+      this.janusFuzzTone = this.ctx.createBiquadFilter();
+      this.janusFuzzTone.type = 'lowpass';
+      this.janusFuzzTone.frequency.setValueAtTime(3200, this.ctx.currentTime);
+
+      this.janusFuzzBass = this.ctx.createBiquadFilter();
+      this.janusFuzzBass.type = 'lowshelf';
+      this.janusFuzzBass.frequency.setValueAtTime(160, this.ctx.currentTime);
+      this.janusFuzzBass.gain.setValueAtTime(0, this.ctx.currentTime);
+
+      this.janusFuzzDry = this.ctx.createGain();
+      this.janusFuzzWet = this.ctx.createGain();
+      this.janusFuzzOut = this.ctx.createGain();
+
+      this.janusTremOut.connect(this.janusFuzzDry);
+      this.janusFuzzDry.connect(this.janusFuzzOut);
+
+      this.janusTremOut.connect(this.janusFuzzDrive);
+      this.janusFuzzDrive.connect(this.janusFuzzShaper);
+      this.janusFuzzShaper.connect(this.janusFuzzTone);
+      this.janusFuzzTone.connect(this.janusFuzzBass);
+      this.janusFuzzBass.connect(this.janusFuzzWet);
+      this.janusFuzzWet.connect(this.janusFuzzOut);
+
+      this.janusFuzzOut.connect(this.compressor);
 
       this.applyDelayParams();
       this.applyReverbParams();
+      this.applyJanusParams();
     }
 
     if (this.ctx.state === 'suspended') {
@@ -383,6 +471,81 @@ export class SynthEngine {
     this.reverbWet.gain.setTargetAtTime(wetLevel, t, 0.02);
     this.reverbDry.gain.setTargetAtTime(dryLevel, t, 0.02);
     this.reverbOutput.gain.setTargetAtTime(enabled ? output : 1, t, 0.02);
+  }
+
+  private buildJanusClipCurve(mode: JanusClipMode, driveNorm: number): void {
+    if (!this.janusFuzzShaper) return;
+    const n = 1024;
+    const curve = new Float32Array(n);
+    const k = 4 + driveNorm * 45;
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / n - 1;
+      if (mode === 'asym') {
+        curve[i] = x >= 0 ? Math.tanh(x * k) : Math.tanh(x * (k * 0.45));
+      } else if (mode === 'octave') {
+        curve[i] = Math.tanh(Math.abs(x) * k * 0.85) - 0.25;
+      } else {
+        curve[i] = ((1 + k) * x) / (1 + k * Math.abs(x));
+      }
+    }
+    this.janusFuzzShaper.curve = curve;
+  }
+
+  public setJanus(params: JanusParams): void {
+    const curveChanged =
+      params.mode !== this.janusParams.mode ||
+      Math.abs(params.fuzzY - this.janusParams.fuzzY) > 0.05;
+    this.janusParams = params;
+    if (curveChanged && this.ctx) {
+      this.buildJanusClipCurve(params.mode, params.fuzzY);
+    }
+    this.applyJanusParams();
+  }
+
+  private applyJanusParams(): void {
+    if (
+      !this.ctx ||
+      !this.janusTremGain ||
+      !this.janusTremLfo ||
+      !this.janusTremLfoDepth ||
+      !this.janusTremOut ||
+      !this.janusFuzzDrive ||
+      !this.janusFuzzTone ||
+      !this.janusFuzzBass ||
+      !this.janusFuzzDry ||
+      !this.janusFuzzWet ||
+      !this.janusFuzzOut
+    ) {
+      return;
+    }
+    const t = this.ctx.currentTime;
+    const p = this.janusParams;
+
+    // Tremolo section
+    const tremRate = 0.8 + p.tremX * 13.2; // 0.8 Hz - 14 Hz
+    const tremDepth = p.tremEnabled ? p.tremY * 0.48 : 0;
+    const tremBaseGain = p.tremEnabled ? Math.max(0.45, 1 - tremDepth) : 1;
+    this.janusTremLfo.frequency.setTargetAtTime(tremRate, t, 0.02);
+    this.janusTremLfoDepth.gain.setTargetAtTime(tremDepth, t, 0.02);
+    this.janusTremGain.gain.setTargetAtTime(tremBaseGain, t, 0.02);
+    this.janusTremOut.gain.setTargetAtTime(p.tremEnabled ? p.tremLevel : 1, t, 0.02);
+
+    // Fuzz section
+    const drive = 1 + p.fuzzY * 4.5;
+    const toneHz = 450 + p.fuzzX * 5500;
+    this.janusFuzzDrive.gain.setTargetAtTime(drive, t, 0.02);
+    this.janusFuzzTone.frequency.setTargetAtTime(toneHz, t, 0.02);
+    this.janusFuzzBass.gain.setTargetAtTime(p.bassBoost ? 7 : 0, t, 0.02);
+
+    if (p.fuzzEnabled) {
+      this.janusFuzzWet.gain.setTargetAtTime(p.fuzzBlend * 0.55, t, 0.02);
+      this.janusFuzzDry.gain.setTargetAtTime(1 - p.fuzzBlend * 0.75, t, 0.02);
+      this.janusFuzzOut.gain.setTargetAtTime(p.fuzzLevel, t, 0.02);
+    } else {
+      this.janusFuzzWet.gain.setTargetAtTime(0, t, 0.02);
+      this.janusFuzzDry.gain.setTargetAtTime(1, t, 0.02);
+      this.janusFuzzOut.gain.setTargetAtTime(1, t, 0.02);
+    }
   }
 
   public setMiniKaoss(
