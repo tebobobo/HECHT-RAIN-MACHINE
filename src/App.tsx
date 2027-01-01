@@ -384,8 +384,14 @@ export default function App() {
     mode: 'sym',
     bassBoost: false,
   });
-  const padJanusActiveRef = useRef<boolean>(false);
+  const padJanusTremRef = useRef<boolean>(false);
+  const padJanusFuzzRef = useRef<boolean>(false);
   const padJanusLastSendRef = useRef<number>(0);
+
+  useEffect(() => {
+    padJanusTremRef.current = janus.tremEnabled;
+    padJanusFuzzRef.current = janus.fuzzEnabled;
+  }, [janus.tremEnabled, janus.fuzzEnabled]);
 
   const [zOrder, setZOrder] = useState<string[]>(['tenori', 'dl4', 'empress', 'kaoss', 'minikp', 'janus']);
   const canvasRef = useRef<HTMLDivElement | null>(null);
@@ -1356,7 +1362,7 @@ export default function App() {
           });
         }
 
-        // --- CHECK L2 + R2 HELD TOGETHER -> WALRUS AUDIO JANUS DUAL JOYSTICK ---
+        // --- L3 (B10): TOGGLE JANUS TREMOLO | R3 (B11): TOGGLE JANUS FUZZ ---
         const ltPressed = Boolean(pad.buttons[6] && (pad.buttons[6].pressed || pad.buttons[6].value > 0.2));
         const rtPressed = Boolean(pad.buttons[7] && (pad.buttons[7].pressed || pad.buttons[7].value > 0.2));
         const lx = pad.axes[0] ?? 0;
@@ -1364,9 +1370,42 @@ export default function App() {
         const rx = pad.axes[2] ?? 0;
         const ry = pad.axes[3] ?? 0;
 
-        if (ltPressed && rtPressed) {
+        if (justPressed(10)) {
           synthEngine.ensureContext();
-          padJanusActiveRef.current = true;
+          const nextTrem = !padJanusTremRef.current;
+          padJanusTremRef.current = nextTrem;
+          setJanus((prev) => {
+            const next = { ...prev, tremEnabled: nextTrem };
+            cbs.sendSync({ type: 'janus', janus: next });
+            return next;
+          });
+          if (nextTrem && mkpActiveRef.current && !cbs.mkpHold) {
+            mkpActiveRef.current = false;
+            synthEngine.setMiniKaoss(false, 0.5, 0.5, cbs.mkpFx, cbs.mkpMix, cbs.mkpOutput);
+            setMkpPos(null);
+          }
+        }
+
+        if (justPressed(11)) {
+          synthEngine.ensureContext();
+          const nextFuzz = !padJanusFuzzRef.current;
+          padJanusFuzzRef.current = nextFuzz;
+          setJanus((prev) => {
+            const next = { ...prev, fuzzEnabled: nextFuzz };
+            cbs.sendSync({ type: 'janus', janus: next });
+            return next;
+          });
+          if (nextFuzz && padKaossActiveRef.current) {
+            padKaossActiveRef.current = false;
+            synthEngine.stopKaoss();
+            setKaossPos(null);
+          }
+        }
+
+        const tremActive = padJanusTremRef.current;
+        const fuzzActive = padJanusFuzzRef.current;
+
+        if (tremActive || fuzzActive) {
           const tX = Math.min(1, Math.max(0, (lx + 1) / 2));
           const tY = Math.min(1, Math.max(0, (1 - ly) / 2));
           const fX = Math.min(1, Math.max(0, (rx + 1) / 2));
@@ -1375,11 +1414,8 @@ export default function App() {
           setJanus((prev) => {
             const next: JanusParams = {
               ...prev,
-              tremEnabled: true,
-              tremX: tX,
-              tremY: tY,
-              fuzzX: fX,
-              fuzzY: fY,
+              ...(tremActive ? { tremX: tX, tremY: tY } : {}),
+              ...(fuzzActive ? { fuzzX: fX, fuzzY: fY } : {}),
             };
             const now = performance.now();
             if (now - padJanusLastSendRef.current > 40) {
@@ -1388,29 +1424,10 @@ export default function App() {
             }
             return next;
           });
+        }
 
-          // Release Mini KP / Kaossilator if they were active before L2+R2
-          if (mkpActiveRef.current && !cbs.mkpHold) {
-            mkpActiveRef.current = false;
-            synthEngine.setMiniKaoss(false, 0.5, 0.5, cbs.mkpFx, cbs.mkpMix, cbs.mkpOutput);
-            setMkpPos(null);
-          }
-          if (padKaossActiveRef.current) {
-            padKaossActiveRef.current = false;
-            synthEngine.stopKaoss();
-            setKaossPos(null);
-          }
-        } else {
-          if (padJanusActiveRef.current) {
-            padJanusActiveRef.current = false;
-            setJanus((prev) => {
-              const next = { ...prev, tremEnabled: false };
-              cbs.sendSync({ type: 'janus', janus: next });
-              return next;
-            });
-          }
-
-          // --- LEFT ANALOG (axes 0,1) or LT/L2 (6): Mini Kaoss Pad Master FX ---
+        // --- LEFT ANALOG (axes 0,1) or LT/L2 (6): Mini Kaoss Pad Master FX (when Janus TREM off) ---
+        if (!tremActive) {
           const lMag = Math.hypot(lx, ly);
           const mkpShouldPlay = ltPressed || lMag > 0.18;
           const mkpX = Math.min(1, Math.max(0, (lx + 1) / 2));
@@ -1448,8 +1465,10 @@ export default function App() {
               output: cbs.mkpOutput,
             });
           }
+        }
 
-          // --- RIGHT ANALOG (axes 2,3) or RT/R2 (7): Korg Kaossilator Pro+ Synth ---
+        // --- RIGHT ANALOG (axes 2,3) or RT/R2 (7): Korg Kaossilator Pro+ Synth (when Janus FUZZ off) ---
+        if (!fuzzActive) {
           const rMag = Math.hypot(rx, ry);
           const shouldPlayKaoss = rtPressed || rMag > 0.18;
           const x = Math.min(1, Math.max(0, (rx + 1) / 2));
@@ -2838,11 +2857,11 @@ export default function App() {
         </div>
       </DraggableWindow>
 
-      {/* WALRUS AUDIO JANUS Window (Dual Joystick Tremolo + Fuzz, L2+R2 on Rexus Daxa) */}
+      {/* WALRUS AUDIO JANUS Window (Dual Joystick Tremolo + Fuzz, L3=TREM / R3=FUZZ toggle) */}
       <DraggableWindow
         id="janus"
-        title="WALRUS AUDIO JANUS • L2+R2"
-        defaultPos={{ x: 600, y: 745 }}
+        title="WALRUS AUDIO JANUS • L3 TREM / R3 FUZZ"
+        defaultPos={{ x: 1668, y: 76 }}
         zIndex={getZ('janus')}
         onFocus={bringToFront}
         onMove={scheduleCableUpdate}
